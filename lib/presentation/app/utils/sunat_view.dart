@@ -978,14 +978,26 @@ class _ConfigTabState extends State<_ConfigTab> with AutomaticKeepAliveClientMix
   }
 
   Future<void> _probar() async {
-    setState(() => _resultadoPrueba = 'Probando con SUNAT…');
+    setState(() => _resultadoPrueba = 'Probando con SUNAT… (puede tardar hasta 30 segundos)');
+    _msg(context, 'Probando con SUNAT… espera unos segundos');
+    String texto;
     try {
       final r = await _dioSunat(context).post('/sunat/probar');
       final b = Map<String, dynamic>.from(_body(r) as Map);
-      if (mounted) setState(() => _resultadoPrueba = '${b['ok'] == true ? '✅ Funciona' : '❌ Falló'}: ${b['mensaje']}');
+      texto = '${b['ok'] == true ? '✅ Funciona' : '❌ Falló'}: ${b['mensaje']}';
     } catch (e) {
-      if (mounted) setState(() => _resultadoPrueba = '❌ ${_err(e)}');
+      texto = '❌ ${_err(e)}';
     }
+    if (!mounted) return;
+    setState(() => _resultadoPrueba = texto);
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Prueba con SUNAT'),
+        content: Text(texto),
+        actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Aceptar'))],
+      ),
+    );
   }
 
   @override
