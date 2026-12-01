@@ -737,6 +737,7 @@ class _EmitirTabState extends State<_EmitirTab> with AutomaticKeepAliveClientMix
   final _dir = TextEditingController();
   final List<_Concepto> _items = [_Concepto()];
   bool _servicio = false;
+  int _diasAtras = 0;
   bool _enviando = false;
   bool _buscando = false;
   String? _error;
@@ -766,6 +767,12 @@ class _EmitirTabState extends State<_EmitirTab> with AutomaticKeepAliveClientMix
     if (mounted) setState(() => _buscando = false);
   }
 
+  /// Fecha de Lima (UTC-5) restando [dias], como AAAA-MM-DD
+  String _fechaIso(int dias) {
+    final d = DateTime.now().toUtc().subtract(Duration(hours: 5, days: dias));
+    return '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+  }
+
   Future<void> _emitir() async {
     setState(() {
       _enviando = true;
@@ -779,6 +786,7 @@ class _EmitirTabState extends State<_EmitirTab> with AutomaticKeepAliveClientMix
         'cliente': _nombre.text.trim(),
         'direccion': _dir.text.trim(),
         'servicio': _servicio,
+        'fecha': _fechaIso(_diasAtras),
         'sucursalId': user?.sucursal?.id,
         'items': [
           for (final i in _items)
@@ -810,6 +818,7 @@ class _EmitirTabState extends State<_EmitirTab> with AutomaticKeepAliveClientMix
         _items
           ..clear()
           ..add(_Concepto());
+        _diasAtras = 0;
         _ultimo = null;
         _error = null;
       });
@@ -834,6 +843,16 @@ class _EmitirTabState extends State<_EmitirTab> with AutomaticKeepAliveClientMix
       TextField(controller: _nombre, textCapitalization: TextCapitalization.characters, decoration: const InputDecoration(labelText: 'Nombre o razón social')),
       if (esRuc) TextField(controller: _dir, decoration: const InputDecoration(labelText: 'Dirección (opcional)')),
       SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Es un servicio (no un bien)'), value: _servicio, onChanged: (v) => setState(() => _servicio = v)),
+      const SizedBox(height: 4),
+      const Text('Fecha de emisión', style: TextStyle(fontWeight: FontWeight.w600)),
+      Wrap(spacing: 8, children: [
+        for (final e in const [(0, 'Hoy'), (1, 'Ayer'), (2, 'Anteayer')])
+          ChoiceChip(
+            label: Text('${e.$2} · ${_fechaIso(e.$1).split('-').reversed.join('/')}'),
+            selected: _diasAtras == e.$1,
+            onSelected: (_) => setState(() => _diasAtras = e.$1),
+          ),
+      ]),
       const Divider(),
       for (int k = 0; k < _items.length; k++)
         Padding(
