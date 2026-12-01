@@ -678,18 +678,22 @@ class _SireTabState extends State<_SireTab> with AutomaticKeepAliveClientMixin {
       ),
       Padding(
         padding: const EdgeInsets.all(8),
-        child: Row(children: [
-          Expanded(
-            child: Text(_d == null || _d!['sincronizadoAt'] == null
-                ? 'Todavía no se trajo este mes desde SUNAT.'
-                : '${_d!['cantidad']} comprobantes · ${_soles(_d!['total'])}\nActualizado: ${_fecha(_d!['sincronizadoAt'])}',
-                style: const TextStyle(fontSize: 13)),
-          ),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(_d == null || _d!['sincronizadoAt'] == null
+              ? 'Todavía no se trajo este mes desde SUNAT.'
+              : '${_d!['cantidad']} comprobantes · ${_soles(_d!['total'])}\nActualizado: ${_fecha(_d!['sincronizadoAt'])}',
+              style: const TextStyle(fontSize: 13)),
           if (widget.admin)
-            ElevatedButton.icon(
-              onPressed: _sync ? null : _sincronizar,
-              icon: _sync ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.sync),
-              label: Text(_sync ? 'Pidiendo a SUNAT…' : 'Traer de SUNAT'),
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: SizedBox(
+                width: double.infinity,
+                child: ElevatedButton.icon(
+                  onPressed: _sync ? null : _sincronizar,
+                  icon: _sync ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.sync),
+                  label: Text(_sync ? 'Pidiendo a SUNAT… (puede tardar)' : 'Traer de SUNAT'),
+                ),
+              ),
             ),
         ]),
       ),
