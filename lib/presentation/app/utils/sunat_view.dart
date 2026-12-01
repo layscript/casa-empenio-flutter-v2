@@ -647,11 +647,30 @@ class _SireTabState extends State<_SireTab> with AutomaticKeepAliveClientMixin {
       _error = null;
     });
     try {
-      await _dioSunat(context).post('/sunat/sire/sincronizar', data: {'periodo': _p, 'libro': _libro});
+      final dio = _dioSunat(context);
+      final libro = _libro;
+      final periodo = _p;
+      final r = await dio.post('/sunat/sire/sincronizar', data: {'periodo': periodo, 'libro': libro});
+      final b = _body(r);
+      // Si SUNAT todavía prepara el archivo, se espera preguntando cada pocos segundos (hasta 4 minutos)
+      if (b is Map && b['pendiente'] == true) {
+        for (int i = 0; i < 60 && mounted; i++) {
+          await Future.delayed(const Duration(seconds: 4));
+          final g = await dio.get('/sunat/sire', queryParameters: {'periodo': periodo, 'libro': libro});
+          final d = Map<String, dynamic>.from(_body(g) as Map);
+          final t = d['trabajo'];
+          if (t is Map && t['estado'] == 'en curso') continue;
+          if (t is Map && t['estado'] == 'error') throw Exception('${t['mensaje']}');
+          break;
+        }
+      }
+      if (!mounted) return;
       await _cargar();
-      _msg(context, 'Listo: datos traídos de SUNAT');
+      if (!mounted) return;
+      final vacio = (_d?['cantidad'] ?? 0) == 0;
+      _msg(context, vacio ? 'SUNAT no tiene comprobantes registrados en este mes' : 'Listo: datos traídos de SUNAT');
     } catch (e) {
-      if (mounted) setState(() => _error = _err(e));
+      if (mounted) setState(() => _error = e is Exception && e is! DioException ? e.toString().replaceFirst('Exception: ', '') : _err(e));
     }
     if (mounted) setState(() => _sync = false);
   }
@@ -681,7 +700,9 @@ class _SireTabState extends State<_SireTab> with AutomaticKeepAliveClientMixin {
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(_d == null || _d!['sincronizadoAt'] == null
               ? 'Todavía no se trajo este mes desde SUNAT.'
-              : '${_d!['cantidad']} comprobantes · ${_soles(_d!['total'])}\nActualizado: ${_fecha(_d!['sincronizadoAt'])}',
+              : (_d!['cantidad'] ?? 0) == 0
+                  ? 'SUNAT no tiene comprobantes registrados en este mes.\nActualizado: ${_fecha(_d!['sincronizadoAt'])}'
+                  : '${_d!['cantidad']} comprobantes · ${_soles(_d!['total'])}\nActualizado: ${_fecha(_d!['sincronizadoAt'])}',
               style: const TextStyle(fontSize: 13)),
           if (widget.admin)
             Padding(
@@ -691,7 +712,7 @@ class _SireTabState extends State<_SireTab> with AutomaticKeepAliveClientMixin {
                 child: ElevatedButton.icon(
                   onPressed: _sync ? null : _sincronizar,
                   icon: _sync ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.sync),
-                  label: Text(_sync ? 'Pidiendo a SUNAT… (puede tardar)' : 'Traer de SUNAT'),
+                  label: Text(_sync ? 'Pidiendo a SUNAT… (puede tardar unos minutos)' : 'Traer de SUNAT'),
                 ),
               ),
             ),
