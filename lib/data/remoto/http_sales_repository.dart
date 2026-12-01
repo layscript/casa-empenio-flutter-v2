@@ -61,7 +61,7 @@ class HttpSalesRepository implements SalesRepository {
   }
 
   @override
-  Future<bool> createSalesProduct(Map<String, dynamic> payload) async {
+  Future<bool> createSalesProduct(Map<String, dynamic> payload, {String? fecha}) async {
     const path = '/almacen/ventas/';
     try {
       final response = await _dio.post<String>(path, data: payload);
@@ -73,6 +73,7 @@ class HttpSalesRepository implements SalesRepository {
 
         final parsedMap = {
           'ventaId': map['body']['id'],
+          if (fecha != null) 'fecha': fecha,
         };
 
         // TODOOOO:: Facturación
@@ -109,11 +110,11 @@ class HttpSalesRepository implements SalesRepository {
   }
 
   @override
-  Future<bool> emitirBoleta(int ventaId) async {
+  Future<bool> emitirBoleta(int ventaId, {String? fecha}) async {
     try {
       final r = await _dio.post<dynamic>(
         '/facturacion/facturacion/venta',
-        data: {'ventaId': ventaId},
+        data: {'ventaId': ventaId, if (fecha != null) 'fecha': fecha},
       );
       return r.statusCode == 201 || r.statusCode == 200;
     } catch (e) {

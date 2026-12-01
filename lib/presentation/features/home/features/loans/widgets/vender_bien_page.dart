@@ -1,3 +1,4 @@
+import 'package:casa_empenio_pe/presentation/app/utils/selector_fecha_emision.dart';
 import 'package:casa_empenio_pe/domain/domain.dart';
 import 'package:casa_empenio_pe/presentation/app/config/config.dart';
 import 'package:casa_empenio_pe/presentation/app/utils/contrato_compraventa.dart';
@@ -26,6 +27,7 @@ enum _Doc { contrato, proforma, boleta }
 class _VenderBienPageState extends State<VenderBienPage> {
   bool _venta = false;
   _Doc _doc = _Doc.contrato;
+  int _diasBoleta = 0;
   bool _buscando = false;
   bool _guardando = false;
   String? _error;
@@ -481,7 +483,7 @@ class _VenderBienPageState extends State<VenderBienPage> {
 
     var aviso = 'Venta registrada y enlazada a ${_nombre.text.trim()}';
     if (_doc == _Doc.boleta) {
-      final ok = await repo.emitirBoleta(ventaId);
+      final ok = await repo.emitirBoleta(ventaId, fecha: fechaEmisionParaEnviar(_diasBoleta));
       aviso = ok
           ? 'Venta registrada y boleta emitida'
           : 'Venta registrada, pero la boleta no se pudo emitir. Reintente desde Ventas';
@@ -625,6 +627,10 @@ class _VenderBienPageState extends State<VenderBienPage> {
           },
           style: const TextStyle(fontSize: 12, color: Colors.black54),
         ),
+        if (_doc == _Doc.boleta) ...[
+          const SizedBox(height: 8),
+          SelectorFechaEmision(dias: _diasBoleta, onChanged: (v) => setState(() => _diasBoleta = v)),
+        ],
         const SizedBox(height: 16),
         const Text('2. ¿Quién compra?',
             style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),

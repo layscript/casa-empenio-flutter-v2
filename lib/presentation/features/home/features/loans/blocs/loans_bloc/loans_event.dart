@@ -125,6 +125,7 @@ class CreateInvoiceLoans extends LoansEvent {
     required this.direccion,
     required this.idPrestamo,
     required this.userId,
+    this.fecha,
   });
 
   final String dni;
@@ -132,6 +133,7 @@ class CreateInvoiceLoans extends LoansEvent {
   final String? direccion;
   final int idPrestamo;
   final String userId;
+  final String? fecha;
 }
 
 class UpdateAllLoan extends LoansEvent {

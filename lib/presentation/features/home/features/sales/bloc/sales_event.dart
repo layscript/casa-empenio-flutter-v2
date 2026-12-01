@@ -60,9 +60,10 @@ class DeleteProductSalesToCart extends SalesEvent {
 }
 
 class GenerateSalesProduct extends SalesEvent {
-  const GenerateSalesProduct({required this.userId, required this.sucursalId});
+  const GenerateSalesProduct({required this.userId, required this.sucursalId, this.fecha});
   final int userId;
   final int sucursalId;
+  final String? fecha;
 }
 
 class UseGenericCustomer extends SalesEvent {

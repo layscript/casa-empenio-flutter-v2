@@ -427,6 +427,7 @@ class LoansBloc extends Bloc<LoansEvent, LoansState> {
       direccion: event.direccion,
       idPrestamo: event.idPrestamo,
       userId: event.userId,
+      fecha: event.fecha,
     );
 
     if (result) {

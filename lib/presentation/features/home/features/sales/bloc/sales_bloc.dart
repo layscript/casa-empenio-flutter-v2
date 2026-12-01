@@ -326,7 +326,7 @@ class SalesBloc extends Bloc<SalesEvent, SalesState> {
       'sucursalId': event.sucursalId,
     };
 
-    final result = await _salesRepository.createSalesProduct(data);
+    final result = await _salesRepository.createSalesProduct(data, fecha: event.fecha);
     if (result) {
       emit(
         state.copyWith(

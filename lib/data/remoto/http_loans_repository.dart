@@ -594,12 +594,14 @@ class HttpLoansRepository implements LoansRepository {
     required String? direccion,
     required int idPrestamo,
     required String userId,
+    String? fecha,
   }) async {
     final payload = {
       'dni': dni,
       'nombreCompleto': fullName,
       'direccion': direccion,
       'prestamoId': idPrestamo,
+      if (fecha != null) 'fecha': fecha,
     };
 
     const path = '/facturacion/facturacion/';

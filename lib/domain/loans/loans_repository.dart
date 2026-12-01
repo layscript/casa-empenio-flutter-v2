@@ -129,6 +129,7 @@ abstract class LoansRepository {
     required String? direccion,
     required int idPrestamo,
     required String userId,
+    String? fecha,
   });
 
   Future<Either<String, String>> createImagePagos({

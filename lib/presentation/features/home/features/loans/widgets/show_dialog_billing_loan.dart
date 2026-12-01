@@ -1,6 +1,7 @@
 import 'package:casa_empenio_pe/domain/domain.dart';
 import 'package:casa_empenio_pe/presentation/app/assets/assets.dart';
 import 'package:casa_empenio_pe/presentation/app/config/config.dart';
+import 'package:casa_empenio_pe/presentation/app/utils/selector_fecha_emision.dart';
 import 'package:casa_empenio_pe/presentation/app/utils/utils.dart';
 import 'package:casa_empenio_pe/presentation/app/widgets/widgets.dart';
 import 'package:casa_empenio_pe/presentation/features/home/features/loans/blocs/loans_bloc/loans_bloc.dart';
@@ -22,6 +23,7 @@ class ShowDialogBillingLoan extends StatefulWidget {
 
 class _ShowDialogBillingLoanState extends State<ShowDialogBillingLoan> {
   bool isValidDni = false;
+  int _diasAtras = 0;
   final dniCtrl = TextEditingController();
 
   @override
@@ -176,6 +178,12 @@ class _ShowDialogBillingLoanState extends State<ShowDialogBillingLoan> {
                           }
                         },
                       ),
+                      const SizedBox(height: 12),
+                      SelectorFechaEmision(
+                        dias: _diasAtras,
+                        compacto: true,
+                        onChanged: (v) => setState(() => _diasAtras = v),
+                      ),
                       if (state.isLoadingDetailsSunat) ...[
                         const SizedBox(height: 15),
                         const Center(
@@ -244,6 +252,7 @@ class _ShowDialogBillingLoanState extends State<ShowDialogBillingLoan> {
                                           userId: preferences.token?.id
                                                   .toString() ??
                                               '0',
+                                          fecha: fechaEmisionParaEnviar(_diasAtras),
                                         ),
                                       );
                                 } else {
@@ -260,6 +269,7 @@ class _ShowDialogBillingLoanState extends State<ShowDialogBillingLoan> {
                                           userId: preferences.token?.id
                                                   .toString() ??
                                               '0',
+                                          fecha: fechaEmisionParaEnviar(_diasAtras),
                                         ),
                                       );
                                 }

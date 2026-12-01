@@ -1,6 +1,7 @@
 import 'package:casa_empenio_pe/domain/domain.dart';
 import 'package:casa_empenio_pe/presentation/app/assets/assets.dart';
 import 'package:casa_empenio_pe/presentation/app/config/config.dart';
+import 'package:casa_empenio_pe/presentation/app/utils/selector_fecha_emision.dart';
 import 'package:casa_empenio_pe/presentation/app/utils/utils.dart';
 import 'package:casa_empenio_pe/presentation/features/auth/auth.dart';
 import 'package:casa_empenio_pe/presentation/features/home/features/sales/bloc/sales_bloc.dart';
@@ -18,6 +19,7 @@ class AddFormSales extends StatefulWidget {
 }
 
 class _AddFormSalesState extends State<AddFormSales> {
+  int _diasAtras = 0;
   // Método para mostrar el diálogo de edición de producto
   void _showEditPriceDialog(BuildContext context, ProductSales product) {
     final TextEditingController priceController = TextEditingController();
@@ -166,6 +168,7 @@ class _AddFormSalesState extends State<AddFormSales> {
                           GenerateSalesProduct(
                             sucursalId: preferences.token?.sucursal?.id ?? 1,
                             userId: authBloc.user?.id ?? 1,
+                            fecha: fechaEmisionParaEnviar(_diasAtras),
                           ),
                         ),
                 child: const Icon(Icons.add),
@@ -177,7 +180,9 @@ class _AddFormSalesState extends State<AddFormSales> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const SearchCustomerSales(),
-            const SizedBox(height: 20),
+            const SizedBox(height: 12),
+            SelectorFechaEmision(dias: _diasAtras, onChanged: (v) => setState(() => _diasAtras = v)),
+            const SizedBox(height: 12),
             BlocConsumer<SalesBloc, SalesState>(
               listener: (context, state) async {
                 if (state.isSaveSalesLoading) {
