@@ -24,6 +24,9 @@ const _meses = [
   'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'
 ];
 
+/// «, celular N° …» solo si se registró el número.
+String _celTxt(DatosContrato d) => d.celular.trim().isEmpty ? '' : ', celular N° ${d.celular.trim()}';
+
 /// Línea bajo la firma de la empresa: RUC y quién firma como representante.
 String _lineaEmpresa(DatosContrato d) {
   final r = (d.representante ?? '').trim();
@@ -58,6 +61,7 @@ class DatosContrato {
     this.medioPago = '',
     this.documentoPropiedad = '',
     this.estadoCivil = '',
+    this.celular = '',
   });
 
   /// Cómo se pagó (EFECTIVO, o el texto del depósito: «depósito en Caja Huancayo»). Solo contrato de compra.
@@ -65,6 +69,9 @@ class DatosContrato {
 
   /// Documento con el que el vendedor acredita ser dueño (tarjeta de propiedad, factura, guía de remisión...).
   final String documentoPropiedad;
+
+  /// Celular de la persona (comprador en una venta). Opcional.
+  final String celular;
 
   /// Estado civil del vendedor (si es casado o conviviente, firma también el cónyuge).
   final String estadoCivil;
@@ -233,7 +240,7 @@ Future<Uint8List> crearContratoCompraVentaPdf(
               b(d.nombre.trim().toUpperCase()),
               const w.TextSpan(text: ', identificado(a) con DNI N° '),
               b(d.dni.trim()),
-              w.TextSpan(text: ', domiciliado(a) en ${d.domicilio.trim()}, a quien en adelante se le llamará EL VENDEDOR; y de la otra parte la empresa '),
+              w.TextSpan(text: ', domiciliado(a) en ${d.domicilio.trim()}${_celTxt(d)}, a quien en adelante se le llamará EL VENDEDOR; y de la otra parte la empresa '),
               b(_empresa),
               const w.TextSpan(text: ' con RUC '),
               b(_ruc),
@@ -306,7 +313,7 @@ Future<Uint8List> crearContratoCompraVentaPdf(
               b(d.dni.trim()),
               w.TextSpan(
                   text:
-                      ', domiciliado(a) en ${d.domicilio.trim()}, en lo que sigue del presente contrato será llamado EL $persona, y de la otra parte la empresa '),
+                      ', domiciliado(a) en ${d.domicilio.trim()}${_celTxt(d)}, en lo que sigue del presente contrato será llamado EL $persona, y de la otra parte la empresa '),
               b(_empresa),
               const w.TextSpan(text: ' con RUC '),
               b(_ruc),
@@ -723,6 +730,7 @@ Future<Uint8List> crearProformaPdf(DatosContrato d) async {
           w.Text('Cliente: ${v(d.nombre)}', style: neg),
           w.Text('DNI / RUC: ${v(d.dni)}', style: base),
           w.Text('Domicilio: ${v(d.domicilio)}', style: base),
+          if (d.celular.trim().isNotEmpty) w.Text('Celular: ${d.celular.trim()}', style: base),
           w.SizedBox(height: 18),
           w.TableHelper.fromTextArray(
             context: ctx,

@@ -8,6 +8,7 @@ import 'package:casa_empenio_pe/presentation/features/home/features/loans/widget
 import 'package:casa_empenio_pe/presentation/features/home/features/loans/widgets/payment_loan_dialog_client.dart';
 import 'package:casa_empenio_pe/presentation/features/home/features/loans/widgets/venta_autorizada_page.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
 
@@ -35,6 +36,7 @@ class _VenderBienPageState extends State<VenderBienPage> {
   final _dni = TextEditingController();
   final _nombre = TextEditingController();
   final _domicilio = TextEditingController();
+  final _celular = TextEditingController();
   final _adelanto = TextEditingController();
   final _cochera = TextEditingController();
   bool _parcial = false;
@@ -133,6 +135,7 @@ class _VenderBienPageState extends State<VenderBienPage> {
     _dni.dispose();
     _nombre.dispose();
     _domicilio.dispose();
+    _celular.dispose();
     _adelanto.dispose();
     _cochera.dispose();
     _precio.dispose();
@@ -158,6 +161,7 @@ class _VenderBienPageState extends State<VenderBienPage> {
 
     String? nombre;
     String? domicilio;
+    String? celular;
     String origen = '';
 
     final local =
@@ -167,6 +171,7 @@ class _VenderBienPageState extends State<VenderBienPage> {
       if (n.isNotEmpty && n != 'null') {
         nombre = n;
         domicilio = (c.domicilio ?? '').trim();
+        celular = (c.celular ?? '').trim();
         origen = 'del sistema';
       }
     });
@@ -191,6 +196,7 @@ class _VenderBienPageState extends State<VenderBienPage> {
         if ((domicilio ?? '').isNotEmpty || _domicilio.text.trim().isEmpty) {
           _domicilio.text = domicilio ?? '';
         }
+        if ((celular ?? '').isNotEmpty && _celular.text.trim().isEmpty) _celular.text = celular!;
         _autoLlenado = true;
         _aviso = 'Datos $origen. Puede corregirlos si hace falta.';
       } else {
@@ -336,6 +342,7 @@ class _VenderBienPageState extends State<VenderBienPage> {
       nombre: _nombre.text,
       dni: _dni.text,
       domicilio: _domicilio.text,
+      celular: _celular.text.trim(),
       descripcion: desc,
       marca: _prod['marca'] ?? '',
       modelo: _prod['modelo'] ?? '',
@@ -371,6 +378,10 @@ class _VenderBienPageState extends State<VenderBienPage> {
     }
     if (_nombre.text.trim().isEmpty) {
       setState(() => _error = 'Falta el nombre de quien compra. Si el DNI no se encontró, escríbalo a mano.');
+      return;
+    }
+    if (_celular.text.trim().isNotEmpty && _celular.text.trim().length != 9) {
+      setState(() => _error = 'El celular debe tener 9 dígitos (o déjelo vacío)');
       return;
     }
     if ((_prod['descripcion'] ?? '').isEmpty) {
@@ -448,6 +459,7 @@ class _VenderBienPageState extends State<VenderBienPage> {
       'apellidos': apellidos,
       'direccion': _domicilio.text.trim().isEmpty ? '-' : _domicilio.text.trim(),
       'dni': _dni.text.trim(),
+      if (_celular.text.trim().isNotEmpty) 'celular': _celular.text.trim(),
       'usuarioId': auth.user?.id ?? 1,
       'sucursalId': prefs.token?.sucursal?.id ?? 1,
       'documento': _doc == _Doc.contrato ? 'CONTRATO_PRIVADO' : 'BOLETA',
@@ -705,6 +717,18 @@ class _VenderBienPageState extends State<VenderBienPage> {
           textCapitalization: TextCapitalization.words,
           decoration: const InputDecoration(
               labelText: 'Domicilio',
+              border: OutlineInputBorder(),
+              isDense: true),
+        ),
+        const SizedBox(height: 10),
+        TextField(
+          controller: _celular,
+          keyboardType: TextInputType.phone,
+          maxLength: 9,
+          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+          decoration: const InputDecoration(
+              labelText: 'Celular del comprador (9 dígitos)',
+              counterText: '',
               border: OutlineInputBorder(),
               isDense: true),
         ),
