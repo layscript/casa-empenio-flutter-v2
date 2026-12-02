@@ -48,6 +48,9 @@ class _VenderBienPageState extends State<VenderBienPage> {
   bool _autoLlenado = false;
   String? _aviso;
 
+  /// Un préstamo que ya está en VENTA (se vendió un bien o está adjudicado) pasa directo a vender: sin «Recojo».
+  bool get _yaEnVenta => widget.prestamo.estado == 'VENTA';
+
   List<WarrantyEntity> get _bienes => widget.prestamo.bienesGarantia ?? [];
 
   bool get _yaVencio {
@@ -104,6 +107,7 @@ class _VenderBienPageState extends State<VenderBienPage> {
   @override
   void initState() {
     super.initState();
+    if (_yaEnVenta) _venta = true;
     final val = _bienes.fold<int>(0, (a, b) => a + (b.valorizacion ?? 0));
     final deuda = (double.tryParse(widget.prestamo.monto ?? '') ?? 0) +
         (double.tryParse(widget.prestamo.ganancia ?? '') ?? 0);
@@ -821,7 +825,9 @@ class _VenderBienPageState extends State<VenderBienPage> {
               : 'Ver proforma'),
         ),
         TextButton(
-          onPressed: _guardando ? null : () => setState(() => _venta = false),
+          onPressed: _guardando
+              ? null
+              : () => _yaEnVenta ? Navigator.pop(context, _vendido ? 'VENDIDO' : null) : setState(() => _venta = false),
           child: const Text('Volver'),
         ),
       ],

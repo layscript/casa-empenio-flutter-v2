@@ -1204,9 +1204,10 @@ class _LoansLoadedViewState extends State<LoansLoadedView> {
                                             ),
                                           ),
                                         ),
-                                      if ((prestamo?.estado == 'VENCIDO' ||
-                                              prestamo?.estado == 'VIGENTE') &&
-                                          prestamo?.cerrado == false)
+                                      if (((prestamo?.estado == 'VENCIDO' ||
+                                                  prestamo?.estado == 'VIGENTE') &&
+                                              prestamo?.cerrado == false) ||
+                                              prestamo?.estado == 'VENTA')
                                         SizedBox(
                                           height: 38,
                                           width: 38,
