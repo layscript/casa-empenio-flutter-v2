@@ -62,6 +62,7 @@ class DatosContrato {
     this.documentoPropiedad = '',
     this.estadoCivil = '',
     this.celular = '',
+    this.formaPago = '',
   });
 
   /// Cómo se pagó (EFECTIVO, o el texto del depósito: «depósito en Caja Huancayo»). Solo contrato de compra.
@@ -72,6 +73,9 @@ class DatosContrato {
 
   /// Celular de la persona (comprador en una venta). Opcional.
   final String celular;
+
+  /// Forma de pago cuando se pagó con varios medios, ej. «S/. 2,000.00 en efectivo y S/. 1,000.00 por Yape». Solo contrato de venta.
+  final String formaPago;
 
   /// Estado civil del vendedor (si es casado o conviviente, firma también el cónyuge).
   final String estadoCivil;
@@ -338,7 +342,7 @@ Future<Uint8List> crearContratoCompraVentaPdf(
           w.Text(
             d.parcial
                 ? '- SEGUNDO: El precio pactado por la compra y venta del bien al que se refiere la cláusula anterior es de S/. $precioTxt (${precioEnLetras(d.precio)}), que EL COMPRADOR cancela de la siguiente manera: a) S/. ${NumberFormat('#,##0.00', 'en_US').format(d.adelanto)} (${precioEnLetras(d.adelanto!)}) como ADELANTO, recibido en este acto a entera satisfacción; y b) el SALDO de S/. ${NumberFormat('#,##0.00', 'en_US').format(d.saldo)} (${precioEnLetras(d.saldo)}), que EL COMPRADOR se obliga a cancelar a más tardar el ${d.fechaLimite != null ? fechaLarga(d.fechaLimite!) : '__________'}, fecha en la que recogerá el bien.'
-                : '- SEGUNDO: El precio pactado por la compra y venta del bien al que se refiere la cláusula anterior es de S/. $precioTxt (${precioEnLetras(d.precio)}), pagados al contado; EL VENDEDOR declara haber recibido el monto en soles a su entera satisfacción.',
+                : '- SEGUNDO: El precio pactado por la compra y venta del bien al que se refiere la cláusula anterior es de S/. $precioTxt (${precioEnLetras(d.precio)}), ${d.formaPago.trim().isEmpty ? 'pagados al contado' : 'que EL COMPRADOR cancela al contado de la siguiente forma: ${d.formaPago.trim()}'}; EL VENDEDOR declara haber recibido el monto a su entera satisfacción.',
             style: base,
             textAlign: w.TextAlign.justify,
           ),
@@ -870,6 +874,7 @@ class _ContratoCompraVentaPageState extends State<ContratoCompraVentaPage> {
       precio: double.parse(c('precio').text.replaceAll(',', '.')),
       ciudad: c('ciudad').text,
       fecha: _fecha,
+      formaPago: c('formaPago').text,
     );
     abrirVistaPdf(
       context,
@@ -930,6 +935,8 @@ class _ContratoCompraVentaPageState extends State<ContratoCompraVentaPage> {
           ],
           titulo('4. Precio y fecha'),
           campo('precio', 'Precio pactado', tipo: const TextInputType.numberWithOptions(decimal: true), prefijo: 'S/. '),
+          if (!_empresaCompra)
+            campo('formaPago', 'Forma de pago si pagó con varios medios (opcional). Ej: S/. 2,000.00 en efectivo y S/. 1,000.00 por Yape', cap: TextCapitalization.sentences),
           campo('ciudad', 'Ciudad'),
           OutlinedButton.icon(
             onPressed: () async {

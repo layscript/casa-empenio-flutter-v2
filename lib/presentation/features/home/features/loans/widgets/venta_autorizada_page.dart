@@ -65,6 +65,8 @@ class _VentaAutorizadaPageState extends State<VentaAutorizadaPage> {
   final _motivo = TextEditingController();
   final _entrega = TextEditingController();
   String _medio = 'EFECTIVO';
+  // Pago del comprador: puede ser en varios medios (ej. 2000 efectivo + 1000 Yape)
+  final List<_ParteForm> _partes = [_ParteForm()];
 
   int get _codigo => widget.prestamo.codigo ?? 0;
   int get _uid => context.read<Preferences>().token?.id ?? 0;
@@ -80,6 +82,9 @@ class _VentaAutorizadaPageState extends State<VentaAutorizadaPage> {
 
   @override
   void dispose() {
+    for (final x in _partes) {
+      x.dispose();
+    }
     for (final c in [_nota, _pedido, _minimo, _comision, _precio, _dni, _nombre, _domicilio, _motivo, _entrega]) {
       c.dispose();
     }
@@ -197,9 +202,11 @@ class _VentaAutorizadaPageState extends State<VentaAutorizadaPage> {
     if (p <= 0) return setState(() => _error = 'Escribe el precio de venta.');
     if (_dni.text.trim().length < 6) return setState(() => _error = 'Escribe el DNI del comprador.');
     if (_nombre.text.trim().isEmpty) return setState(() => _error = 'Escribe el nombre del comprador.');
+    final pagos = _pagosParaEnviar(p);
+    if (pagos == null) return;
     await _simular();
     if (_sim == null || !mounted) return;
-    final ok = await _confirmar('¿Vender y cerrar el préstamo?', '${_sim!['resumen']}\n\nEsto entra a la caja de hoy como una venta.', 'Sí, vender');
+    final ok = await _confirmar('¿Vender y cerrar el préstamo?', '${_sim!['resumen']}\n\nPago del comprador: ${_textoPagos(pagos)}\n\nEsto entra a la caja de hoy como una venta.', 'Sí, vender');
     if (!ok) return;
     final partes = _nombre.text.trim().split(RegExp(r'\s+'));
     await _post(
@@ -212,7 +219,8 @@ class _VentaAutorizadaPageState extends State<VentaAutorizadaPage> {
         'direccion': _domicilio.text.trim().isEmpty ? '-' : _domicilio.text.trim(),
         'usuarioId': _uid,
         'sucursalId': _sid,
-        'medioPago': _medio,
+        'medioPago': pagos.first['medioPago'],
+        'pagos': pagos,
         if (_motivo.text.trim().isNotEmpty) 'motivo': _motivo.text.trim(),
       },
       'Venta registrada. El préstamo quedó cerrado.',
@@ -254,6 +262,93 @@ class _VentaAutorizadaPageState extends State<VentaAutorizadaPage> {
         decoration: BoxDecoration(color: (color ?? Colors.blue).withOpacity(0.10), borderRadius: BorderRadius.circular(8)),
         child: Text(t),
       );
+
+  /// Lista de pagos del comprador lista para enviar; null si algo no cuadra (ya muestra el error).
+  List<Map<String, dynamic>>? _pagosParaEnviar(double precio) {
+    final out = <Map<String, dynamic>>[];
+    for (final x in _partes) {
+      final m = _n(x.monto.text);
+      if (_partes.length == 1 && m <= 0) {
+        out.add({'medioPago': x.medio, 'monto': precio, if (x.medio == 'DEPOSITO' && x.banco.text.trim().isNotEmpty) 'banco': x.banco.text.trim()});
+        continue;
+      }
+      if (m <= 0) {
+        setState(() => _error = 'Cada pago debe tener un monto. Quita la fila vacía o escribe cuánto pagó con ${x.medio}.');
+        return null;
+      }
+      out.add({'medioPago': x.medio, 'monto': m, if (x.medio == 'DEPOSITO' && x.banco.text.trim().isNotEmpty) 'banco': x.banco.text.trim()});
+    }
+    final suma = out.fold<double>(0, (a, e) => a + (e['monto'] as double));
+    if ((suma - precio).abs() > 0.009) {
+      setState(() => _error = 'Los pagos suman ${_s(suma)} y la venta es de ${_s(precio)}. Deben sumar lo mismo.');
+      return null;
+    }
+    return out;
+  }
+
+  String _textoPagos(List<Map<String, dynamic>> p) => p.map((e) => '${e['medioPago']} ${_s(e['monto'] as double)}').join(' + ');
+
+  Widget _pagosComprador() {
+    final precio = _n(_precio.text);
+    final suma = _partes.fold<double>(0, (a, x) => a + _n(x.monto.text));
+    final dividido = _partes.length > 1;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text('¿Cómo pagó el comprador?'),
+        const SizedBox(height: 6),
+        for (var i = 0; i < _partes.length; i++)
+          Container(
+            margin: const EdgeInsets.only(bottom: 8),
+            padding: const EdgeInsets.all(8),
+            decoration: BoxDecoration(border: Border.all(color: Colors.black26), borderRadius: BorderRadius.circular(8)),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(children: [
+                  Expanded(
+                    child: Wrap(spacing: 6, children: [
+                      for (final m in const ['EFECTIVO', 'YAPE', 'PLIN', 'DEPOSITO'])
+                        ChoiceChip(label: Text(m), selected: _partes[i].medio == m, onSelected: (_) => setState(() => _partes[i].medio = m)),
+                    ]),
+                  ),
+                  if (dividido) IconButton(tooltip: 'Quitar', onPressed: () => setState(() => _partes.removeAt(i).dispose()), icon: const Icon(Icons.close)),
+                ]),
+                if (dividido || _partes[i].monto.text.isNotEmpty) ...[
+                  const SizedBox(height: 6),
+                  TextField(
+                    controller: _partes[i].monto,
+                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                    onChanged: (_) => setState(() {}),
+                    decoration: InputDecoration(labelText: 'Monto con ${_partes[i].medio} (S/)', border: const OutlineInputBorder(), isDense: true),
+                  ),
+                ],
+                if (_partes[i].medio == 'DEPOSITO') ...[
+                  const SizedBox(height: 6),
+                  TextField(controller: _partes[i].banco, decoration: const InputDecoration(labelText: 'Banco (opcional)', border: OutlineInputBorder(), isDense: true)),
+                ],
+              ],
+            ),
+          ),
+        Row(children: [
+          TextButton.icon(
+            onPressed: () => setState(() {
+              if (_partes.length == 1 && _partes[0].monto.text.isEmpty && precio > 0) _partes[0].monto.text = precio.toStringAsFixed(2);
+              final resto = precio - _partes.fold<double>(0, (a, x) => a + _n(x.monto.text));
+              _partes.add(_ParteForm()..medio = 'YAPE'..monto.text = resto > 0 ? resto.toStringAsFixed(2) : '');
+            }),
+            icon: const Icon(Icons.add),
+            label: const Text('Pagó con otro medio también'),
+          ),
+        ]),
+        if (dividido)
+          Text(
+            (suma - precio).abs() < 0.01 ? 'Suma ${_s(suma)}: coincide con la venta.' : (suma < precio ? 'Faltan ${_s(precio - suma)} para llegar a ${_s(precio)}.' : 'Se pasan ${_s(suma - precio)} del precio ${_s(precio)}.'),
+            style: TextStyle(fontWeight: FontWeight.w600, color: (suma - precio).abs() < 0.01 ? Colors.green[800] : Colors.red[700]),
+          ),
+      ],
+    );
+  }
 
   Widget _medios() => Wrap(
         spacing: 8,
@@ -304,9 +399,7 @@ class _VentaAutorizadaPageState extends State<VentaAutorizadaPage> {
         _campo(_dni, 'DNI del comprador', tipo: TextInputType.number),
         _campo(_nombre, 'Nombre completo del comprador'),
         _campo(_domicilio, 'Domicilio del comprador (opcional)'),
-        const Text('¿Cómo pagó el comprador?'),
-        const SizedBox(height: 4),
-        _medios(),
+        _pagosComprador(),
         const SizedBox(height: 10),
         OutlinedButton.icon(onPressed: _trabajando ? null : _simular, icon: const Icon(Icons.calculate), label: const Text('Ver cuánto sale para la casa y el cliente')),
         if (_sim != null) ...[
@@ -385,5 +478,17 @@ class _VentaAutorizadaPageState extends State<VentaAutorizadaPage> {
               ],
             ),
     );
+  }
+}
+
+
+/// Una fila de «cómo pagó el comprador»: medio, monto y (si es depósito) banco.
+class _ParteForm {
+  String medio = 'EFECTIVO';
+  final TextEditingController monto = TextEditingController();
+  final TextEditingController banco = TextEditingController();
+  void dispose() {
+    monto.dispose();
+    banco.dispose();
   }
 }
