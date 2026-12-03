@@ -3682,14 +3682,40 @@ class _CalculoBoletaPageState extends State<_CalculoBoletaPage> {
     _calcular();
   }
 
-  Future<void> _generar() async {
-    setState(() => _enviando = true);
-    try {
-      final b = _mapa(await widget.api.post('/rrhh/boletas/generar', {
+  Future<Map<String, dynamic>> _enviarGenerar() async => _mapa(await widget.api.post('/rrhh/boletas/generar', {
         'trabajadorId': widget.t['id'], 'periodo': widget.periodo, 'usuarioId': widget.api.usuarioId,
         if (_afpOv != null) 'afpTotal': _afpOv,
         if (_essOv != null) 'essalud': _essOv,
       }));
+
+  Future<void> _generar() async {
+    setState(() => _enviando = true);
+    try {
+      Map<String, dynamic> b;
+      try {
+        b = await _enviarGenerar();
+      } catch (e) {
+        if (!e.toString().contains('Ya existe una boleta')) rethrow;
+        // Ya había una boleta de ese mes (por ejemplo, hecha antes de registrar las horas extra): se ofrece rehacerla.
+        final lista = _lista(await widget.api.get('/rrhh/boletas', {'trabajadorId': '${widget.t['id']}', 'periodo': widget.periodo}));
+        final previa = lista.where((x) => x['tipo'] == 'SUELDO' && x['estado'] == 'GENERADA').toList();
+        if (previa.isEmpty) rethrow;
+        if (previa.first['pagoId'] != null) {
+          if (mounted) _aviso(context, 'La boleta anterior ya fue pagada. Para rehacerla, primero anula su pago (en Pagos) y luego vuelve a generar.', error: true);
+          if (mounted) setState(() => _enviando = false);
+          return;
+        }
+        if (!mounted) return;
+        final si = await _confirmar(context, 'Ya existe una boleta de este mes',
+            'La boleta anterior (${_money(previa.first['neto'] as num?)}, sin pagar) se anulará: sus adelantos y horas extra quedan libres y se usan en la nueva boleta de ${_money(_c['neto'] as num?)}.\n\n¿Anular la anterior y generar esta?',
+            si: 'Sí, rehacer', color: Colors.red);
+        if (!si) {
+          if (mounted) setState(() => _enviando = false);
+          return;
+        }
+        await widget.api.post('/rrhh/boletas/${previa.first['id']}/anular', {});
+        b = await _enviarGenerar();
+      }
       if (!mounted) return;
       await Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => _BoletaPage(api: widget.api, id: b['id'] as int)));
     } catch (e) {
