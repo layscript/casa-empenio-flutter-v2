@@ -78,7 +78,9 @@ class _OpenCajaViewState extends State<OpenCajaView> {
                                 ],
                               ),
                             ),
-                            const SizedBox(height: 15),
+                            const SizedBox(height: 10),
+                            const CuadreAutomaticoBanner(),
+                            const SizedBox(height: 5),
                             Builder(builder: (context) {
                               double ingresos = 0.0;
                               double egresos = 0.0;
