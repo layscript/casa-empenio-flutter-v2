@@ -37,9 +37,19 @@ const Map<String, _AccionInfo> _acciones = <String, _AccionInfo>{
       'Acciones del expediente digital: generar, firmar, huella, finalizar.'),
   'BUSCAR': _AccionInfo('Búsqueda', Icons.search, Colors.blue,
       'Alguien buscó o consultó a un cliente, DNI u otro dato.'),
+  'MOV_CAJA': _AccionInfo('Dinero en caja', Icons.account_balance_wallet, Colors.indigo,
+      'Cada ingreso o egreso que entró a una caja: monto, medio (efectivo, Yape, depósito), caja, préstamo o venta.'),
+  'PAGO': _AccionInfo('Pago', Icons.payments, Colors.green,
+      'Un pago o liquidación de un préstamo.'),
+  'VENTA': _AccionInfo('Venta', Icons.sell, Colors.teal,
+      'Una venta registrada.'),
+  'VENTA_AUTORIZADA': _AccionInfo('Venta con autorización', Icons.verified, Colors.teal,
+      'Compra y venta de un préstamo con autorización del cliente: precio, cómo pagó el comprador y sus ingresos en caja.'),
+  'CORRECCION': _AccionInfo('Corrección del sistema', Icons.auto_fix_high, Colors.deepOrange,
+      'Algo que se corrigió en caja (por el sistema o a pedido del administrador). Dice qué había antes y cómo quedó.'),
 };
 
-const Set<String> _alertas = <String>{'ELIMINAR', 'ANULAR', 'LOGIN_FALLIDO'};
+const Set<String> _alertas = <String>{'ELIMINAR', 'ANULAR', 'LOGIN_FALLIDO', 'CORRECCION'};
 
 _AccionInfo _info(String accion) =>
     _acciones[accion] ??
@@ -138,6 +148,9 @@ class _AuditoriaViewState extends State<AuditoriaView> {
   int _usuarioId = 0;
   String _accion = '';
   String _modulo = '';
+  String _grupo = ''; // '' | DINERO | SISTEMA
+  final TextEditingController _prestamoCtrl = TextEditingController();
+  final TextEditingController _cajaCtrl = TextEditingController();
   bool _soloAlertas = false;
   bool _soloErrores = false;
 
@@ -165,6 +178,8 @@ class _AuditoriaViewState extends State<AuditoriaView> {
   @override
   void dispose() {
     _buscar.dispose();
+    _prestamoCtrl.dispose();
+    _cajaCtrl.dispose();
     _scroll.dispose();
     super.dispose();
   }
@@ -189,6 +204,9 @@ class _AuditoriaViewState extends State<AuditoriaView> {
         if (_usuarioId > 0) 'usuarioId': _usuarioId,
         if (_accion.isNotEmpty) 'accion': _accion,
         if (_modulo.isNotEmpty) 'modulo': _modulo,
+        if (_grupo.isNotEmpty) 'grupo': _grupo,
+        if (_prestamoCtrl.text.trim().isNotEmpty) 'prestamo': _prestamoCtrl.text.trim(),
+        if (_cajaCtrl.text.trim().isNotEmpty) 'caja': _cajaCtrl.text.trim(),
         if (_soloAlertas) 'soloAlertas': true,
         if (_soloErrores) 'resultado': 'ERROR',
         if (_buscar.text.trim().isNotEmpty) 'q': _buscar.text.trim(),
@@ -294,6 +312,7 @@ class _AuditoriaViewState extends State<AuditoriaView> {
 
   void _aplicarAccion(String accion) {
     _accion = accion;
+    _grupo = '';
     _soloAlertas = false;
     _recargarTodo();
   }
@@ -576,6 +595,9 @@ class _AuditoriaViewState extends State<AuditoriaView> {
     final tieneFiltros = _usuarioId > 0 ||
         _accion.isNotEmpty ||
         _modulo.isNotEmpty ||
+        _grupo.isNotEmpty ||
+        _prestamoCtrl.text.trim().isNotEmpty ||
+        _cajaCtrl.text.trim().isNotEmpty ||
         _soloAlertas ||
         _soloErrores ||
         _buscar.text.trim().isNotEmpty;
@@ -629,6 +651,23 @@ class _AuditoriaViewState extends State<AuditoriaView> {
             children: [
               _tarjetaResumen('Movimientos', (_resumen?['total'] as num?)?.toInt() ?? 0,
                   Colors.blue, Icons.history, () => _aplicarAccion('')),
+              _tarjetaResumen(
+                  'Dinero (caja, pagos, ventas)',
+                  _n('MOV_CAJA') + _n('PAGO') + _n('VENTA') + _n('VENTA_AUTORIZADA') + _n('CORRECCION'),
+                  Colors.indigo,
+                  Icons.account_balance_wallet, () {
+                _accion = '';
+                _soloAlertas = false;
+                _grupo = 'DINERO';
+                _recargarTodo();
+              }),
+              _tarjetaResumen('Correcciones del sistema', _n('CORRECCION'),
+                  Colors.deepOrange, Icons.auto_fix_high, () {
+                _accion = '';
+                _soloAlertas = false;
+                _grupo = 'SISTEMA';
+                _recargarTodo();
+              }),
               _tarjetaResumen('Eliminaciones', _n('ELIMINAR'), Colors.red,
                   Icons.delete_forever, () => _aplicarAccion('ELIMINAR')),
               _tarjetaResumen('Anulaciones', _n('ANULAR'), Colors.red,
@@ -650,7 +689,7 @@ class _AuditoriaViewState extends State<AuditoriaView> {
             textInputAction: TextInputAction.search,
             onSubmitted: (_) => _recargarTodo(),
             decoration: InputDecoration(
-              hintText: 'Buscar: persona, DNI, IP, "eliminó"...',
+              hintText: 'Buscar: persona, DNI, monto, préstamo, "Yape"...',
               prefixIcon: const Icon(Icons.search),
               suffixIcon: IconButton(
                 icon: const Icon(Icons.clear),
@@ -691,6 +730,55 @@ class _AuditoriaViewState extends State<AuditoriaView> {
                   ),
                   const SizedBox(height: 8),
                   DropdownButtonFormField<String>(
+                    value: _grupo,
+                    decoration: const InputDecoration(
+                        labelText: 'Tipo de registro', isDense: true, border: OutlineInputBorder()),
+                    items: const [
+                      DropdownMenuItem<String>(value: '', child: Text('Todo')),
+                      DropdownMenuItem<String>(
+                          value: 'DINERO',
+                          child: Text('Dinero: caja, pagos, ventas y correcciones')),
+                      DropdownMenuItem<String>(
+                          value: 'SISTEMA', child: Text('Solo correcciones del sistema')),
+                    ],
+                    onChanged: (v) {
+                      _grupo = v ?? '';
+                      if (_grupo.isNotEmpty) _accion = '';
+                      _recargarTodo();
+                    },
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: _prestamoCtrl,
+                          keyboardType: TextInputType.number,
+                          textInputAction: TextInputAction.search,
+                          onSubmitted: (_) => _recargarTodo(),
+                          decoration: const InputDecoration(
+                              labelText: 'N° de préstamo (ej. 011484)',
+                              isDense: true,
+                              border: OutlineInputBorder()),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: TextField(
+                          controller: _cajaCtrl,
+                          keyboardType: TextInputType.number,
+                          textInputAction: TextInputAction.search,
+                          onSubmitted: (_) => _recargarTodo(),
+                          decoration: const InputDecoration(
+                              labelText: 'N° de caja',
+                              isDense: true,
+                              border: OutlineInputBorder()),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  DropdownButtonFormField<String>(
                     value: _accion,
                     decoration: const InputDecoration(
                         labelText: 'Qué hizo', isDense: true, border: OutlineInputBorder()),
@@ -701,6 +789,7 @@ class _AuditoriaViewState extends State<AuditoriaView> {
                     ],
                     onChanged: (v) {
                       _accion = v ?? '';
+                      if (_accion.isNotEmpty) _grupo = '';
                       _recargarTodo();
                     },
                   ),
@@ -722,7 +811,7 @@ class _AuditoriaViewState extends State<AuditoriaView> {
                   SwitchListTile(
                     dense: true,
                     contentPadding: EdgeInsets.zero,
-                    title: const Text('Solo alertas (eliminar, anular, accesos fallidos)'),
+                    title: const Text('Solo alertas (eliminar, anular, accesos fallidos, correcciones)'),
                     value: _soloAlertas,
                     onChanged: (v) {
                       _soloAlertas = v;
@@ -738,6 +827,9 @@ class _AuditoriaViewState extends State<AuditoriaView> {
                           _usuarioId = 0;
                           _accion = '';
                           _modulo = '';
+                          _grupo = '';
+                          _prestamoCtrl.clear();
+                          _cajaCtrl.clear();
                           _soloAlertas = false;
                           _soloErrores = false;
                           _buscar.clear();
