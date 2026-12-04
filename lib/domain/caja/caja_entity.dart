@@ -127,9 +127,12 @@ class CajaEntity extends Equatable {
       updatedAt: map?['updatedAt'],
       createdAt: map?['createdAt'],
       movimientos: map?['movimientos'] != null
-          // Se muestran TODOS los movimientos, también las ventas: el servidor las cuenta
-          // en el cuadre y el cierre de caja, así que la pantalla debe sumarlas igual.
+          // Las ventas de la tienda siguen ocultas como antes; solo se muestran las ventas con
+          // autorización del cliente (compra y venta de un préstamo), que sí entran a la caja.
           ? MovimientosEntity.listMovimientosFromMap(map?['movimientos'])
+              .where((element) =>
+                  element.tipo?.descripcion != 'Venta' ||
+                  element.ventaAutorizada == true)
               .toList()
           : null,
 
@@ -191,12 +194,16 @@ class MovimientosEntity extends Equatable {
     this.interesMonto,
     this.capitalMonto,
     this.motivoAnulacion,
+    this.ventaAutorizada,
   });
 
   /// Cuánto de lo cobrado fue interés y cuánto capital (pagos y renovaciones)
   final double? interesMonto;
   final double? capitalMonto;
   final String? motivoAnulacion;
+
+  /// Venta con autorización del cliente (el servidor lo indica)
+  final bool? ventaAutorizada;
 
   /// Quién registró el movimiento y a qué cliente/préstamo corresponde
   /// (el servidor lo calcula; los movimientos antiguos pueden no traerlo).
@@ -246,8 +253,10 @@ class MovimientosEntity extends Equatable {
     double? interesMonto,
     double? capitalMonto,
     String? motivoAnulacion,
+    bool? ventaAutorizada,
   }) {
     return MovimientosEntity(
+      ventaAutorizada: ventaAutorizada ?? this.ventaAutorizada,
       interesMonto: interesMonto ?? this.interesMonto,
       capitalMonto: capitalMonto ?? this.capitalMonto,
       motivoAnulacion: motivoAnulacion ?? this.motivoAnulacion,
@@ -304,6 +313,7 @@ class MovimientosEntity extends Equatable {
       interesMonto: double.tryParse('${map['interesMonto'] ?? ''}'),
       capitalMonto: double.tryParse('${map['capitalMonto'] ?? ''}'),
       motivoAnulacion: map['motivoAnulacion']?.toString(),
+      ventaAutorizada: map['ventaAutorizada'] == true,
       tipo: map['tipo'] != null
           ? TypeBoxEntity.getTypeFromMap(map['tipo'])
           : null,
