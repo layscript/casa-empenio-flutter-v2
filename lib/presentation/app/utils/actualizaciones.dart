@@ -67,6 +67,10 @@ Future<void> descargarVersion(int numero) async {
 /// Versión que dice tener el servidor (se llena al verificar)
 String versionServidor = '';
 
+/// Código del cambio que corre en el servidor y hora (Lima) en que se reinició: sirve para confirmar que ya se actualizó
+String codigoServidor = '';
+String iniciadoServidor = '';
+
 Future<String?> verificarServidor() async {
   try {
     final dio = Dio(BaseOptions(connectTimeout: const Duration(seconds: 6), receiveTimeout: const Duration(seconds: 6)));
@@ -74,6 +78,8 @@ Future<String?> verificarServidor() async {
     if (r.statusCode == 200 && r.data is Map) {
       final d = r.data as Map;
       versionServidor = '${d['version'] ?? ''}${d['commit'] != null ? ' · ${d['commit']}' : ''}'.trim();
+      codigoServidor = '${d['commit'] ?? ''}';
+      iniciadoServidor = '${d['iniciado'] ?? ''}';
     }
     return r.statusCode == 200 ? null : 'El servidor respondió con un problema (${r.statusCode})';
   } on DioException catch (e) {

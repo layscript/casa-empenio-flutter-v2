@@ -41,7 +41,11 @@ class _AuthViewState extends State<AuthView> {
     if (mounted) {
       setState(() {
         _servidorOk = r == null;
-        _estadoServidor = r ?? 'Servidor funcionando${versionServidor.isNotEmpty ? ' · versión $versionServidor' : ' · versión antigua'}';
+        _estadoServidor = r ??
+            'Servidor funcionando'
+                '${codigoServidor.isNotEmpty ? '\nCódigo del servidor: $codigoServidor' : ''}'
+                '${iniciadoServidor.isNotEmpty ? '\nÚltimo reinicio: $iniciadoServidor' : ''}'
+                '${versionServidor.isNotEmpty ? '\nVersión: $versionServidor' : '\nVersión antigua'}';
         _verificando = false;
       });
     }
