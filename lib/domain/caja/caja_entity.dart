@@ -127,8 +127,9 @@ class CajaEntity extends Equatable {
       updatedAt: map?['updatedAt'],
       createdAt: map?['createdAt'],
       movimientos: map?['movimientos'] != null
+          // Se muestran TODOS los movimientos, también las ventas: el servidor las cuenta
+          // en el cuadre y el cierre de caja, así que la pantalla debe sumarlas igual.
           ? MovimientosEntity.listMovimientosFromMap(map?['movimientos'])
-              .where((element) => element.tipo?.descripcion != 'Venta')
               .toList()
           : null,
 
