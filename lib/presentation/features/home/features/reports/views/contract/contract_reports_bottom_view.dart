@@ -21,7 +21,12 @@ class BottomContract extends StatelessWidget {
         horizontal: 10,
         vertical: 10,
       ),
-      child: Column(
+      // Las 4 filas siempre caben: si el espacio es poco (aviso de actualización arriba, letra grande), se achican en vez de cortarse
+      child: LayoutBuilder(builder: (context, cs) => FittedBox(
+        fit: BoxFit.scaleDown,
+        child: SizedBox(
+          width: cs.maxWidth,
+          child: Column(
         crossAxisAlignment: CrossAxisAlignment.center,
         mainAxisAlignment: MainAxisAlignment.center,
         mainAxisSize: MainAxisSize.min,
@@ -78,6 +83,8 @@ class BottomContract extends StatelessWidget {
           )
         ],
       ),
+        ),
+      )),
     );
   }
 }
