@@ -104,7 +104,7 @@ abstract class LoansRepository {
   /// Pagar y renovar con este dinero: el capital pendiente pasa a un préstamo nuevo (sin mover caja). Devuelve el código nuevo o null.
   Future<String?> renewCapital({required int prestamoId, required String userId, bool perdonarInteres = false});
 
-  /// Deja la renovación en espera (el cliente pagará más): el capital se renueva solo al cumplirse el plazo (1 hora).
+  /// Deja la renovación en espera (el cliente pagará más): el capital se renueva solo al cumplirse el plazo (cierre de caja o vencimiento).
   Future<bool> esperarRenovacion({required int prestamoId, required String userId, bool perdonarInteres = false});
 
   /// Renovación en espera del préstamo (minutosRestantes, capitalPendiente...) o null si no hay.

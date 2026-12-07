@@ -93,13 +93,14 @@ class _PaymentLoanDialogClientState extends State<PaymentLoanDialogClient> {
         content: Text(
           'El cliente paga S/ ${cobrado.toStringAsFixed(2)} y quedan S/ ${capital.toStringAsFixed(2)} de capital por renovar.\n\n'
           '• Renovar ahora: el capital pasa de inmediato a un préstamo nuevo.\n'
-          '• Va a pagar más: se registra este pago y el capital queda pendiente 1 hora. Si paga en ese tiempo, se descuenta; '
-          'si no, el sistema lo renueva solo.',
+          '• Va a pagar más: se registra este pago y el capital queda pendiente. Si paga después, se descuenta. '
+          'Si no, el sistema lo renueva solo hoy a las 7:30 pm (antes del cierre de caja); '
+          'y si el préstamo aún no vence, espera hasta el día de su vencimiento.',
           style: const TextStyle(fontSize: 13),
         ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancelar')),
-          TextButton(onPressed: () => Navigator.pop(ctx, 'esperar'), child: const Text('Va a pagar más (esperar 1 hora)')),
+          TextButton(onPressed: () => Navigator.pop(ctx, 'esperar'), child: const Text('Va a pagar más (esperar)')),
           ElevatedButton(onPressed: () => Navigator.pop(ctx, 'ahora'), child: const Text('Renovar ahora')),
         ],
       ),
@@ -107,8 +108,9 @@ class _PaymentLoanDialogClientState extends State<PaymentLoanDialogClient> {
   }
 
   Widget _avisoEspera(String userId) {
-    final min = (espera?['minutosRestantes'] as num?)?.toInt() ?? 0;
     final cap = (espera?['capitalPendiente'] as num?)?.toDouble() ?? 0;
+    final vence = DateTime.tryParse('${espera?['venceAt'] ?? ''}');
+    final cuando = vence == null ? 'más tarde' : DateFormat('dd/MM/yyyy - HH:mm').format(vence.toUtc().subtract(const Duration(hours: 5)));
     return Container(
       width: double.infinity,
       margin: const EdgeInsets.only(bottom: 10),
@@ -119,7 +121,7 @@ class _PaymentLoanDialogClientState extends State<PaymentLoanDialogClient> {
         children: [
           Text(
             'Renovación en espera: el cliente iba a pagar más. '
-            '${min > 0 ? 'Si no, en $min min' : 'En un momento'} el sistema renueva solo los S/ ${cap.toStringAsFixed(2)} de capital pendiente.',
+            'Si no paga antes, el sistema renueva solo los S/ ${cap.toStringAsFixed(2)} de capital pendiente el $cuando.',
             style: const TextStyle(fontSize: 12),
           ),
           const SizedBox(height: 6),
@@ -192,7 +194,7 @@ class _PaymentLoanDialogClientState extends State<PaymentLoanDialogClient> {
                       ),
                     ),
                     content: Text(ultimaRenovacionEnEspera
-                        ? 'Pago registrado. El capital queda pendiente 1 hora: si el cliente paga más se descuenta; si no, el sistema lo renueva solo.'
+                        ? 'Pago registrado. El capital queda pendiente: si el cliente paga más se descuenta; si no, el sistema lo renueva solo antes del cierre de caja (o al vencer el préstamo si aún no vence).'
                         : ultimaRenovacionCodigo != null
                             ? 'Pago registrado y capital renovado en el préstamo N° $ultimaRenovacionCodigo (no entró ni salió dinero de caja por esa parte).'
                             : 'El pago se ha registrado correctamente'),

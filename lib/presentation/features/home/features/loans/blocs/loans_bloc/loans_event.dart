@@ -66,7 +66,7 @@ class SavePaymentLoan extends LoansEvent {
     this.perdonarInteres = false,
     this.esperarRenovar = false,
   });
-  /// El cliente pagará más: se registra el pago y el capital se renueva solo en 1 hora
+  /// El cliente pagará más: se registra el pago y el capital se renueva solo antes del cierre de caja o al vencer el préstamo
   final bool esperarRenovar;
   final bool renovarCapital;
   final bool perdonarInteres;

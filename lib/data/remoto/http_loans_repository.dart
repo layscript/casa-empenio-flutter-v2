@@ -13,7 +13,7 @@ String? ultimoErrorPago;
 
 /// Código del préstamo nuevo creado por la última renovación con capital (para avisar al cajero).
 String? ultimaRenovacionCodigo;
-/// true si el último pago dejó el capital en espera de 1 hora (no se renovó todavía)
+/// true si el último pago dejó el capital en espera (no se renovó todavía)
 bool ultimaRenovacionEnEspera = false;
 
 String _motivoDelServidor(Object e) {
@@ -485,7 +485,7 @@ class HttpLoansRepository implements LoansRepository {
       });
       await _customerRepository.createHistory(
         accion: 'RENOVAR',
-        detalle: 'dejar en espera 1 hora la renovación del prestamo $prestamoId',
+        detalle: 'dejar en espera la renovación del prestamo $prestamoId',
         usuarioId: int.parse(userId),
       );
       return true;
