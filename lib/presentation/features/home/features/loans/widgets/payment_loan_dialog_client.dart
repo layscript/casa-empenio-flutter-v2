@@ -1,6 +1,7 @@
 import 'dart:io';
 
-import 'package:casa_empenio_pe/data/remoto/http_loans_repository.dart' show ultimoErrorPago, ultimaRenovacionCodigo;
+import 'package:casa_empenio_pe/data/remoto/http_loans_repository.dart' show ultimoErrorPago, ultimaRenovacionCodigo, ultimaRenovacionEnEspera;
+import 'package:casa_empenio_pe/domain/loans/loans_repository.dart';
 
 import 'package:casa_empenio_pe/presentation/app/assets/assets.dart';
 import 'package:casa_empenio_pe/presentation/app/config/config.dart';
@@ -32,6 +33,9 @@ class _PaymentLoanDialogClientState extends State<PaymentLoanDialogClient> {
 
   bool liquidar = false;
   bool renovarCapital = false;
+  /// Renovación en espera de este préstamo (el cliente dijo que pagará más): minutosRestantes, capitalPendiente...
+  Map<String, dynamic>? espera;
+  bool actuandoEspera = false;
   double restante = 0;
   bool efectivo = true;
   String medioPago = 'EFECTIVO';
@@ -71,7 +75,96 @@ class _PaymentLoanDialogClientState extends State<PaymentLoanDialogClient> {
     super.initState();
     if (widget.nroPrestamo != null) {
       context.read<LoansBloc>().add(GetDetailsLoan(widget.nroPrestamo!));
+      _cargarEspera();
     }
+  }
+
+  Future<void> _cargarEspera() async {
+    final e = await context.read<LoansRepository>().estadoEsperaRenovacion(widget.nroPrestamo!);
+    if (mounted) setState(() => espera = e);
+  }
+
+  /// Antes de renovar: ¿renueva ya o el cliente va a pagar algo más? Devuelve 'ahora', 'esperar' o null (cancelar).
+  Future<String?> _preguntarRenovar(double cobrado, double capital) {
+    return showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('¿Renovar ahora?'),
+        content: Text(
+          'El cliente paga S/ ${cobrado.toStringAsFixed(2)} y quedan S/ ${capital.toStringAsFixed(2)} de capital por renovar.\n\n'
+          '• Renovar ahora: el capital pasa de inmediato a un préstamo nuevo.\n'
+          '• Va a pagar más: se registra este pago y el capital queda pendiente 1 hora. Si paga en ese tiempo, se descuenta; '
+          'si no, el sistema lo renueva solo.',
+          style: const TextStyle(fontSize: 13),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancelar')),
+          TextButton(onPressed: () => Navigator.pop(ctx, 'esperar'), child: const Text('Va a pagar más (esperar 1 hora)')),
+          ElevatedButton(onPressed: () => Navigator.pop(ctx, 'ahora'), child: const Text('Renovar ahora')),
+        ],
+      ),
+    );
+  }
+
+  Widget _avisoEspera(String userId) {
+    final min = (espera?['minutosRestantes'] as num?)?.toInt() ?? 0;
+    final cap = (espera?['capitalPendiente'] as num?)?.toDouble() ?? 0;
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(color: Colors.amber.shade50, borderRadius: BorderRadius.circular(8), border: Border.all(color: Colors.amber.shade400)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Renovación en espera: el cliente iba a pagar más. '
+            '${min > 0 ? 'Si no, en $min min' : 'En un momento'} el sistema renueva solo los S/ ${cap.toStringAsFixed(2)} de capital pendiente.',
+            style: const TextStyle(fontSize: 12),
+          ),
+          const SizedBox(height: 6),
+          Row(
+            children: [
+              TextButton(
+                onPressed: actuandoEspera
+                    ? null
+                    : () async {
+                        setState(() => actuandoEspera = true);
+                        final repo = context.read<LoansRepository>();
+                        final ok = await repo.cancelarEsperaRenovacion(prestamoId: widget.nroPrestamo!, userId: userId);
+                        if (!mounted) return;
+                        setState(() => actuandoEspera = false);
+                        if (ok) {
+                          await _cargarEspera();
+                        } else {
+                          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(ultimoErrorPago ?? 'No se pudo cancelar')));
+                        }
+                      },
+                child: const Text('No renovar solo', style: TextStyle(fontSize: 12)),
+              ),
+              TextButton(
+                onPressed: actuandoEspera
+                    ? null
+                    : () async {
+                        setState(() => actuandoEspera = true);
+                        final repo = context.read<LoansRepository>();
+                        final nuevo = await repo.renovarEsperaAhora(prestamoId: widget.nroPrestamo!, userId: userId);
+                        if (!mounted) return;
+                        setState(() => actuandoEspera = false);
+                        if (nuevo != null) {
+                          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Capital renovado en el préstamo N° $nuevo')));
+                          Navigator.pop(context, true);
+                        } else {
+                          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(ultimoErrorPago ?? 'No se pudo renovar')));
+                        }
+                      },
+                child: const Text('Renovar ahora', style: TextStyle(fontSize: 12)),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
   }
 
   @override
@@ -98,13 +191,16 @@ class _PaymentLoanDialogClientState extends State<PaymentLoanDialogClient> {
                         color: Colors.green,
                       ),
                     ),
-                    content: Text(ultimaRenovacionCodigo != null
-                        ? 'Pago registrado y capital renovado en el préstamo N° $ultimaRenovacionCodigo (no entró ni salió dinero de caja por esa parte).'
-                        : 'El pago se ha registrado correctamente'),
+                    content: Text(ultimaRenovacionEnEspera
+                        ? 'Pago registrado. El capital queda pendiente 1 hora: si el cliente paga más se descuenta; si no, el sistema lo renueva solo.'
+                        : ultimaRenovacionCodigo != null
+                            ? 'Pago registrado y capital renovado en el préstamo N° $ultimaRenovacionCodigo (no entró ni salió dinero de caja por esa parte).'
+                            : 'El pago se ha registrado correctamente'),
                     actions: [
                       TextButton(
                         onPressed: () {
                           ultimaRenovacionCodigo = null;
+                          ultimaRenovacionEnEspera = false;
                           Navigator.pop(context);
                           Navigator.pop(context, true);
                         },
@@ -476,6 +572,7 @@ class _PaymentLoanDialogClientState extends State<PaymentLoanDialogClient> {
                                 ),
                               )
                             : const SizedBox(),
+                      if (espera != null && !liquidar) _avisoEspera(authBloc.user?.id.toString() ?? '1'),
                       if (puedeRenovar) ...[
                         SwitchListTile(
                           contentPadding: EdgeInsets.zero,
@@ -625,9 +722,18 @@ class _PaymentLoanDialogClientState extends State<PaymentLoanDialogClient> {
                                           _medioValido &&
                                           selectedPhotosLiquidar!.isNotEmpty)) &&
                                   state.loansStatus != LoansStatus.loading
-                              ? () {
+                              ? () async {
+                                  var esperar = false;
+                                  if (renovando) {
+                                    // Antes de renovar se pregunta: puede que el cliente pague más (ej. Yape ahora y efectivo luego)
+                                    final r = await _preguntarRenovar(montoEscrito, capitalARenovar);
+                                    if (r == null || !mounted) return;
+                                    esperar = r == 'esperar';
+                                  }
+                                  if (!mounted) return;
                                   context.read<LoansBloc>().add(
                                         SavePaymentLoan(
+                                          esperarRenovar: esperar,
                                           renovarCapital: renovando,
                                           perdonarInteres: perdona > 0,
                                           idPrestamo: widget.nroPrestamo ?? 0,
@@ -647,7 +753,7 @@ class _PaymentLoanDialogClientState extends State<PaymentLoanDialogClient> {
                                 }
                               : null,
                           child: Text(
-                            renovando ? 'Pagar y renovar' : 'Registrar Pago',
+                            renovando ? 'Pagar y renovar…' : 'Registrar Pago',
                           ),
                         )
                     ],

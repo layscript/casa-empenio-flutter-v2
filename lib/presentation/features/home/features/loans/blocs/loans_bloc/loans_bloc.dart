@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:developer';
 
-import 'package:casa_empenio_pe/data/remoto/http_loans_repository.dart' show ultimoErrorPago, ultimaRenovacionCodigo;
+import 'package:casa_empenio_pe/data/remoto/http_loans_repository.dart' show ultimoErrorPago, ultimaRenovacionCodigo, ultimaRenovacionEnEspera;
 import 'package:casa_empenio_pe/domain/domain.dart';
 import 'package:dartz/dartz.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -255,6 +255,18 @@ class LoansBloc extends Bloc<LoansEvent, LoansState> {
       }
       if (!pagoOk) {
         emit(state.copyWith(loansStatus: LoansStatus.paymentError));
+        return;
+      }
+      ultimaRenovacionEnEspera = false;
+      if (event.esperarRenovar) {
+        // El cliente pagará más: el pago ya quedó registrado; el capital se renueva solo al cumplirse la hora
+        final enEspera = await _loansRepository.esperarRenovacion(prestamoId: event.idPrestamo, userId: event.userId, perdonarInteres: event.perdonarInteres);
+        if (!enEspera) {
+          ultimoErrorPago = 'El pago sí se registró, pero no se pudo dejar la renovación en espera: ${ultimoErrorPago ?? 'error'}. Renueva el capital a mano desde el préstamo.';
+        }
+        ultimaRenovacionCodigo = null;
+        ultimaRenovacionEnEspera = enEspera;
+        emit(state.copyWith(loansStatus: enEspera ? LoansStatus.paymentSuccess : LoansStatus.paymentError));
         return;
       }
       final codigoNuevo = await _loansRepository.renewCapital(prestamoId: event.idPrestamo, userId: event.userId, perdonarInteres: event.perdonarInteres);

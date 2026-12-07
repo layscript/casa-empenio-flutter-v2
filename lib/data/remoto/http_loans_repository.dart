@@ -13,6 +13,8 @@ String? ultimoErrorPago;
 
 /// Código del préstamo nuevo creado por la última renovación con capital (para avisar al cajero).
 String? ultimaRenovacionCodigo;
+/// true si el último pago dejó el capital en espera de 1 hora (no se renovó todavía)
+bool ultimaRenovacionEnEspera = false;
 
 String _motivoDelServidor(Object e) {
   try {
@@ -466,6 +468,66 @@ class HttpLoansRepository implements LoansRepository {
         usuarioId: int.parse(userId),
       );
       return codigo;
+    } catch (e) {
+      ultimoErrorPago = _motivoDelServidor(e);
+      return null;
+    }
+  }
+
+  @override
+  Future<bool> esperarRenovacion({required int prestamoId, required String userId, bool perdonarInteres = false}) async {
+    ultimoErrorPago = null;
+    try {
+      await _dio.post<String>('/prestamos/prestamos/renovacion-pendiente', data: {
+        'prestamoId': prestamoId,
+        'usuarioId': int.parse(userId),
+        if (perdonarInteres) 'perdonarInteres': true,
+      });
+      await _customerRepository.createHistory(
+        accion: 'RENOVAR',
+        detalle: 'dejar en espera 1 hora la renovación del prestamo $prestamoId',
+        usuarioId: int.parse(userId),
+      );
+      return true;
+    } catch (e) {
+      ultimoErrorPago = _motivoDelServidor(e);
+      return false;
+    }
+  }
+
+  @override
+  Future<Map<String, dynamic>?> estadoEsperaRenovacion(int prestamoId) async {
+    try {
+      final response = await _dio.get<String>('/prestamos/prestamos/renovacion-pendiente/$prestamoId');
+      final d = json.decode(response.data!) as Map<String, dynamic>;
+      final b = d['body'];
+      return b is Map<String, dynamic> ? b : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  @override
+  Future<bool> cancelarEsperaRenovacion({required int prestamoId, required String userId}) async {
+    ultimoErrorPago = null;
+    try {
+      await _dio.post<String>('/prestamos/prestamos/renovacion-pendiente/cancelar', data: {'prestamoId': prestamoId, 'usuarioId': int.parse(userId)});
+      return true;
+    } catch (e) {
+      ultimoErrorPago = _motivoDelServidor(e);
+      return false;
+    }
+  }
+
+  @override
+  Future<String?> renovarEsperaAhora({required int prestamoId, required String userId}) async {
+    ultimoErrorPago = null;
+    try {
+      final response = await _dio.post<String>('/prestamos/prestamos/renovacion-pendiente/ahora', data: {'prestamoId': prestamoId, 'usuarioId': int.parse(userId)});
+      final d = json.decode(response.data!) as Map<String, dynamic>;
+      final b = d['body'] as Map<String, dynamic>?;
+      final codigo = '${b?['nuevo'] ?? ''}';
+      return codigo.isEmpty ? null : codigo;
     } catch (e) {
       ultimoErrorPago = _motivoDelServidor(e);
       return null;
