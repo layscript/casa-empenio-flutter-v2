@@ -75,6 +75,9 @@ IconData getIcon(int id) {
     case 9005:
       return FontAwesomeIcons.userTie;
 
+    case 9011:
+      return FontAwesomeIcons.globe;
+
     default:
       return FontAwesomeIcons.house;
   }

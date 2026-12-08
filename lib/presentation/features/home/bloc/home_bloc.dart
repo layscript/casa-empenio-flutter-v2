@@ -89,7 +89,7 @@ bool moduloFunciona(ModulosEntity m) {
   final n = m.nombre.toLowerCase();
   const claves = [
     'expediente', 'auditor', 'bitacora', 'bitácora', 'administraci',
-    'recursos humanos', 'personal', 'adjudic', 'panel de sucursal', 'sunat',
+    'recursos humanos', 'personal', 'adjudic', 'panel de sucursal', 'sunat', 'tienda web',
   ];
   if (claves.any(n.contains)) return true;
   return (m.id >= 1 && m.id <= 15) || (m.id >= 9001 && m.id <= 9005);
@@ -119,6 +119,8 @@ List<ModulosEntity> modulosVisibles(UserEntity? user) {
       if (!yaEsta('panel de sucursal'))
         const ModulosEntity(id: 9004, nombre: 'Panel de Sucursales'),
       if (!yaEsta('sunat')) const ModulosEntity(id: 9010, nombre: 'SUNAT'),
+      if (!yaEsta('tienda web'))
+        const ModulosEntity(id: 9011, nombre: 'Tienda Web'),
     ]);
   }
   return base;

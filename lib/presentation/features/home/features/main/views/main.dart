@@ -5,6 +5,7 @@ import 'package:casa_empenio_pe/presentation/app/utils/vigilante_sesion.dart';
 import 'package:casa_empenio_pe/presentation/app/utils/administracion_view.dart';
 import 'package:casa_empenio_pe/presentation/app/utils/adjudicados_view.dart';
 import 'package:casa_empenio_pe/presentation/app/utils/sunat_view.dart';
+import 'package:casa_empenio_pe/presentation/app/utils/tienda_web_view.dart';
 import 'package:casa_empenio_pe/presentation/app/utils/rrhh_view.dart';
 import 'package:casa_empenio_pe/presentation/app/utils/auditoria_view.dart';
 import 'package:casa_empenio_pe/presentation/app/utils/expedientes_view.dart';
@@ -125,6 +126,9 @@ class _MainViewState extends State<MainView> {
                       nombreModulo.contains('bitacora') ||
                       nombreModulo.contains('bitácora')) {
                     return const AuditoriaView();
+                  }
+                  if (nombreModulo.contains('tienda web')) {
+                    return const TiendaWebView();
                   }
                   if (nombreModulo.contains('sunat')) {
                     return const SunatView();

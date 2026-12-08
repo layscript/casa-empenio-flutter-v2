@@ -12,6 +12,7 @@ bool moduloTienePantalla(int id, String nombre) {
       n.contains('bitácora') ||
       n.contains('administraci') ||
       n.contains('adjudic') ||
+      n.contains('tienda web') ||
       n.contains('recursos humanos') ||
       n.trim().startsWith('personal')) {
     return true;
