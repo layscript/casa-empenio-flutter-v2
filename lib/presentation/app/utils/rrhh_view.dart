@@ -3505,7 +3505,53 @@ class _PlanillaTabState extends State<_PlanillaTab> with AutomaticKeepAliveClien
                   contentPadding: EdgeInsets.zero,
                   leading: Icon(pg['sinComprobante'] == true ? Icons.warning_amber : Icons.check_circle, size: 18, color: pg['sinComprobante'] == true ? Colors.orange : Colors.green),
                   title: Text('${o['entidad']} · ${_money(pg['monto'] as num?)}${pg['codigoPago'] != null && '${pg['codigoPago']}'.isNotEmpty ? ' · cód. ${pg['codigoPago']}' : ''}', style: const TextStyle(fontSize: 12)),
-                  subtitle: Text(pg['sinComprobante'] == true ? 'Sin voucher' : 'Con voucher', style: const TextStyle(fontSize: 11)),
+                  subtitle: Builder(builder: (_) {
+                    final cj = pg['caja'] is Map ? Map<String, dynamic>.from(pg['caja'] as Map) : null;
+                    final voucher = pg['sinComprobante'] == true ? 'Sin voucher' : 'Con voucher';
+                    String linea;
+                    Color col = Colors.black54;
+                    if (pg['desdeCaja'] != true) {
+                      linea = 'Pago por banco: no salió de caja';
+                    } else if (cj == null || cj['ok'] == true) {
+                      linea = cj == null ? 'Salió de caja' : 'Salió de caja ${cj['sucursal'] ?? ''} · ${cj['fecha'] ?? ''}';
+                    } else {
+                      linea = 'NO aparece la salida en caja (${cj['motivo'] ?? ''})';
+                      col = Colors.red;
+                    }
+                    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(voucher, style: const TextStyle(fontSize: 11)),
+                      Text(linea, style: TextStyle(fontSize: 11, color: col, fontWeight: col == Colors.red ? FontWeight.bold : FontWeight.normal)),
+                      if (pg['desdeCaja'] == true && cj != null && cj['ok'] == false)
+                        TextButton(
+                          style: TextButton.styleFrom(padding: EdgeInsets.zero, minimumSize: const Size(0, 28), alignment: Alignment.centerLeft),
+                          onPressed: () async {
+                            final seguro = await showDialog<bool>(
+                              context: context,
+                              builder: (ctx) => AlertDialog(
+                                title: const Text('Reponer en caja'),
+                                content: Text('Se sacará ${_money(pg['monto'] as num?)} en efectivo de la caja abierta de hoy de esta sucursal, por el pago de ${o['entidad']}. Hazlo solo si pagaste en efectivo.'),
+                                actions: [
+                                  TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancelar')),
+                                  TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Sacar de caja')),
+                                ],
+                              ),
+                            );
+                            if (seguro != true) return;
+                            try {
+                              final r = _mapa(await widget.api.post('/rrhh/obligaciones/${pg['id']}/reponer-caja', {
+                                'usuarioId': widget.api.usuarioId,
+                                'sucursalId': widget.api.sucursalId > 0 ? widget.api.sucursalId : null,
+                              }));
+                              if (mounted) _aviso(context, r['aviso']?.toString() ?? 'Egreso repuesto');
+                              _cargar();
+                            } catch (e) {
+                              if (mounted) _aviso(context, e.toString(), error: true);
+                            }
+                          },
+                          child: const Text('Reponer en caja', style: TextStyle(fontSize: 12)),
+                        ),
+                    ]);
+                  }),
                   trailing: TextButton(
                     onPressed: () async {
                       final motivo = await _pedirTexto(context, 'Motivo para anular este pago', hint: 'Ej: me equivoqué de monto');
