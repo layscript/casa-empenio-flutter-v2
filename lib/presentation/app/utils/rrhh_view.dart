@@ -3033,6 +3033,26 @@ class _BoletaPageState extends State<_BoletaPage> {
                 const Text('Pagado ✓', style: TextStyle(color: Colors.green, fontWeight: FontWeight.w600))
               else
                 Text('Pendiente ${_money(pend)} · plazo hasta el ${_fechaCorta(it['plazo'])}', style: TextStyle(fontSize: 12, color: Colors.orange.shade800)),
+              for (final pg in _lista(it['pagos']))
+                Container(
+                  margin: const EdgeInsets.only(top: 4),
+                  padding: const EdgeInsets.fromLTRB(8, 4, 4, 4),
+                  decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(8)),
+                  child: Row(children: [
+                    Expanded(
+                      child: Text(
+                        'Pago registrado el ${_cuandoRegistro(pg['createdAt'])} · ${_money(pg['monto'] as num?)} · ${pg['desdeCaja'] == true ? 'salió de caja' : 'por banco'} · ${pg['sinComprobante'] == true ? 'sin voucher' : 'con voucher'}\n¿No lo hiciste tú o fue un error? Anúlalo y vuelve a pagar.',
+                        style: const TextStyle(fontSize: 11),
+                      ),
+                    ),
+                    TextButton(
+                      onPressed: () async {
+                        if (await _anularPagoEntidad(context, widget.api, pg, '${it['entidad']}')) _cargar();
+                      },
+                      child: const Text('Anular', style: TextStyle(color: Colors.red, fontSize: 12)),
+                    ),
+                  ]),
+                ),
               for (final sv in sinVoucher)
                 Text('⚠ Falta el voucher de un pago de ${_money(sv['monto'] as num?)}. Súbelo en la pestaña Planilla.', style: const TextStyle(fontSize: 11, color: Colors.red)),
               if (!pagado)
@@ -3504,7 +3524,7 @@ class _PlanillaTabState extends State<_PlanillaTab> with AutomaticKeepAliveClien
                   dense: true,
                   contentPadding: EdgeInsets.zero,
                   leading: Icon(pg['sinComprobante'] == true ? Icons.warning_amber : Icons.check_circle, size: 18, color: pg['sinComprobante'] == true ? Colors.orange : Colors.green),
-                  title: Text('${o['entidad']} · ${_money(pg['monto'] as num?)}${pg['codigoPago'] != null && '${pg['codigoPago']}'.isNotEmpty ? ' · cód. ${pg['codigoPago']}' : ''}', style: const TextStyle(fontSize: 12)),
+                  title: Text('${o['entidad']} · ${_money(pg['monto'] as num?)} · registrado ${_cuandoRegistro(pg['createdAt'])}${pg['codigoPago'] != null && '${pg['codigoPago']}'.isNotEmpty ? ' · cód. ${pg['codigoPago']}' : ''}', style: const TextStyle(fontSize: 12)),
                   subtitle: Builder(builder: (_) {
                     final cj = pg['caja'] is Map ? Map<String, dynamic>.from(pg['caja'] as Map) : null;
                     final voucher = pg['sinComprobante'] == true ? 'Sin voucher' : 'Con voucher';
@@ -4627,6 +4647,28 @@ class _FeriadosPageState extends State<_FeriadosPage> {
                   ],
                 ]),
     );
+  }
+}
+
+// Fecha y hora (Lima) en que se registró un pago a una entidad
+String _cuandoRegistro(dynamic v) {
+  final d = DateTime.tryParse('${v ?? ''}');
+  if (d == null) return '';
+  return DateFormat('dd/MM/yyyy HH:mm').format(d.toUtc().subtract(const Duration(hours: 5)));
+}
+
+/// Anula un pago a AFP/ONP/EsSalud registrado por error. Si la caja de ese día sigue abierta, el dinero vuelve a la caja.
+/// Después de anular, vuelve a aparecer el botón "Pagar".
+Future<bool> _anularPagoEntidad(BuildContext context, _Api api, Map<String, dynamic> pg, String entidad) async {
+  final motivo = await _pedirTexto(context, 'Motivo para anular este pago de $entidad', hint: 'Ej: lo registré antes de pagar');
+  if (motivo == null || motivo.trim().length < 3) return false;
+  try {
+    final r = _mapa(await api.post('/rrhh/obligaciones/${pg['id']}/anular', {'motivo': motivo}));
+    if (context.mounted) _aviso(context, r['aviso']?.toString() ?? 'Pago anulado. Ya puedes registrar el pago de nuevo.');
+    return true;
+  } catch (e) {
+    if (context.mounted) _aviso(context, e.toString(), error: true);
+    return false;
   }
 }
 
