@@ -35,6 +35,8 @@ class _PaymentLoanDialogClientState extends State<PaymentLoanDialogClient> {
   bool renovarCapital = false;
   /// Renovación en espera de este préstamo (el cliente dijo que pagará más): minutosRestantes, capitalPendiente...
   Map<String, dynamic>? espera;
+  /// Mora/interés que se puede perdonar antes de cobrar (lo da el servidor)
+  Map<String, dynamic>? mora;
   bool actuandoEspera = false;
   double restante = 0;
   bool efectivo = true;
@@ -76,7 +78,90 @@ class _PaymentLoanDialogClientState extends State<PaymentLoanDialogClient> {
     if (widget.nroPrestamo != null) {
       context.read<LoansBloc>().add(GetDetailsLoan(widget.nroPrestamo!));
       _cargarEspera();
+      _cargarMora();
     }
+  }
+
+  Future<void> _cargarMora() async {
+    final m = await context.read<LoansRepository>().estadoMora(widget.nroPrestamo!);
+    if (mounted) setState(() => mora = m);
+  }
+
+  /// Pregunta cuánto y por qué se perdona, lo registra y recarga el préstamo (el interés pendiente baja)
+  Future<void> _perdonarMora(String userId, double interesPend, double sugerido) async {
+    final monto = TextEditingController(text: sugerido.toStringAsFixed(2));
+    final motivo = TextEditingController(text: 'Mora de días vencidos');
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Perdonar mora'),
+        content: Column(mainAxisSize: MainAxisSize.min, children: [
+          Text('Interés y mora pendientes: S/ ${interesPend.toStringAsFixed(2)}.\nLo que perdones se resta del interés: después el cliente paga el interés que queda y se renueva con el capital exacto.', style: const TextStyle(fontSize: 12)),
+          const SizedBox(height: 8),
+          TextField(controller: monto, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'Monto a perdonar (S/)')),
+          TextField(controller: motivo, maxLength: 100, decoration: const InputDecoration(labelText: 'Motivo')),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancelar')),
+          TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Perdonar')),
+        ],
+      ),
+    );
+    final m = double.tryParse(monto.text.replaceAll(',', '.')) ?? 0;
+    final txt = motivo.text.trim();
+    monto.dispose();
+    motivo.dispose();
+    if (ok != true || !mounted) return;
+    final repo = context.read<LoansRepository>();
+    final hecho = await repo.perdonarMora(prestamoId: widget.nroPrestamo!, userId: userId, monto: m, motivo: txt);
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(hecho ? 'Mora perdonada: S/ ${m.toStringAsFixed(2)}' : (ultimoErrorPago ?? 'No se pudo perdonar'))));
+    if (hecho) {
+      context.read<LoansBloc>().add(GetDetailsLoan(widget.nroPrestamo!));
+      await _cargarMora();
+    }
+  }
+
+  Future<void> _deshacerPerdon(String userId) async {
+    final repo = context.read<LoansRepository>();
+    final hecho = await repo.revertirPerdonMora(prestamoId: widget.nroPrestamo!, userId: userId);
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(hecho ? 'Perdón deshecho: el interés volvió a como estaba' : (ultimoErrorPago ?? 'No se pudo deshacer'))));
+    if (hecho) {
+      context.read<LoansBloc>().add(GetDetailsLoan(widget.nroPrestamo!));
+      await _cargarMora();
+    }
+  }
+
+  Widget _moraCard(String userId, double interesPend, double montoEscrito, double deuda) {
+    final perdonado = ((mora?['perdonadoTotal'] as num?) ?? 0).toDouble();
+    final unDia = ((mora?['moraUnDia'] as num?) ?? (deuda * 0.01)).toDouble();
+    // Si el cliente va a pagar un poco menos que el interés, se sugiere perdonar justo la diferencia
+    final diferencia = montoEscrito > 0.005 && montoEscrito + 0.005 < interesPend ? interesPend - montoEscrito : 0.0;
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(color: Colors.orange.shade50, borderRadius: BorderRadius.circular(8), border: Border.all(color: Colors.orange.shade200)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text('Interés y mora pendientes: S/ ${interesPend.toStringAsFixed(2)}', style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12)),
+        if (perdonado > 0.005) Text('Ya se perdonó S/ ${perdonado.toStringAsFixed(2)} de mora en este préstamo.', style: const TextStyle(fontSize: 11)),
+        Wrap(spacing: 6, children: [
+          TextButton.icon(
+            style: TextButton.styleFrom(padding: EdgeInsets.zero, minimumSize: const Size(0, 30)),
+            icon: const Icon(Icons.volunteer_activism, size: 16),
+            label: Text(diferencia > 0 ? 'Perdonar S/ ${diferencia.toStringAsFixed(2)} (lo que falta)' : 'Perdonar mora…', style: const TextStyle(fontSize: 12)),
+            onPressed: () => _perdonarMora(userId, interesPend, diferencia > 0 ? diferencia : unDia.clamp(0, interesPend).toDouble()),
+          ),
+          if (perdonado > 0.005)
+            TextButton(
+              style: TextButton.styleFrom(padding: EdgeInsets.zero, minimumSize: const Size(0, 30)),
+              onPressed: () => _deshacerPerdon(userId),
+              child: const Text('Deshacer perdón', style: TextStyle(fontSize: 12, color: Colors.red)),
+            ),
+        ]),
+      ]),
+    );
   }
 
   Future<void> _cargarEspera() async {
@@ -575,6 +660,8 @@ class _PaymentLoanDialogClientState extends State<PaymentLoanDialogClient> {
                               )
                             : const SizedBox(),
                       if (espera != null && !liquidar) _avisoEspera(authBloc.user?.id.toString() ?? '1'),
+                      if (!liquidar && !enRecuperacion && (loan?.estado == 'VIGENTE' || loan?.estado == 'VENCIDO') && interesPend > 0.005)
+                        _moraCard(authBloc.user?.id.toString() ?? '1', interesPend, montoEscrito, montoRestante),
                       if (puedeRenovar) ...[
                         SwitchListTile(
                           contentPadding: EdgeInsets.zero,

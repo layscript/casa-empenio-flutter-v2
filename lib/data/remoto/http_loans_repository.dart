@@ -508,6 +508,42 @@ class HttpLoansRepository implements LoansRepository {
   }
 
   @override
+  Future<Map<String, dynamic>?> estadoMora(int prestamoId) async {
+    try {
+      final response = await _dio.get<String>('/prestamos/prestamos/perdon-mora/$prestamoId');
+      final d = json.decode(response.data!) as Map<String, dynamic>;
+      final b = d['body'];
+      return b is Map<String, dynamic> ? b : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  @override
+  Future<bool> perdonarMora({required int prestamoId, required String userId, required double monto, required String motivo}) async {
+    ultimoErrorPago = null;
+    try {
+      await _dio.post<String>('/prestamos/prestamos/perdonar-mora', data: {'prestamoId': prestamoId, 'usuarioId': int.parse(userId), 'monto': monto, 'motivo': motivo});
+      return true;
+    } catch (e) {
+      ultimoErrorPago = _motivoDelServidor(e);
+      return false;
+    }
+  }
+
+  @override
+  Future<bool> revertirPerdonMora({required int prestamoId, required String userId}) async {
+    ultimoErrorPago = null;
+    try {
+      await _dio.post<String>('/prestamos/prestamos/revertir-perdon-mora', data: {'prestamoId': prestamoId, 'usuarioId': int.parse(userId)});
+      return true;
+    } catch (e) {
+      ultimoErrorPago = _motivoDelServidor(e);
+      return false;
+    }
+  }
+
+  @override
   Future<bool> cancelarEsperaRenovacion({required int prestamoId, required String userId}) async {
     ultimoErrorPago = null;
     try {

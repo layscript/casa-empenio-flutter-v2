@@ -110,6 +110,15 @@ abstract class LoansRepository {
   /// Renovación en espera del préstamo (minutosRestantes, capitalPendiente...) o null si no hay.
   Future<Map<String, dynamic>?> estadoEsperaRenovacion(int prestamoId);
 
+  /// Mora/interés que se puede perdonar antes de cobrar (interesPendiente, moraUnDia, perdonadoTotal...) o null.
+  Future<Map<String, dynamic>?> estadoMora(int prestamoId);
+
+  /// Perdona mora antes de cobrar (baja el interés pendiente; queda en Auditoría). Devuelve true si se hizo.
+  Future<bool> perdonarMora({required int prestamoId, required String userId, required double monto, required String motivo});
+
+  /// Deshace el último perdón de mora.
+  Future<bool> revertirPerdonMora({required int prestamoId, required String userId});
+
   Future<bool> cancelarEsperaRenovacion({required int prestamoId, required String userId});
 
   /// Renueva ya el capital de una renovación en espera. Devuelve el código del préstamo nuevo o null.
