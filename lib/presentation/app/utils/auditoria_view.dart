@@ -55,11 +55,15 @@ const Map<String, _AccionInfo> _acciones = <String, _AccionInfo>{
       'Un artículo salió de la página pública (se vendió, sin precio o sin foto).'),
   'WEB_REVISION': _AccionInfo('Revisión de la web', Icons.fact_check, Colors.teal,
       'Revisión automática de la página pública: problemas encontrados.'),
+  'PERDON_MORA': _AccionInfo('Mora perdonada', Icons.volunteer_activism, Colors.deepOrange,
+      'Se perdonó mora o interés antes de cobrar. Dice cuánto, por qué y quién lo hizo.'),
+  'PERDON_MORA_REVERTIDO': _AccionInfo('Perdón de mora deshecho', Icons.undo, Colors.orange,
+      'Se deshizo un perdón de mora: el interés volvió a como estaba.'),
   'CORRECCION': _AccionInfo('Corrección del sistema', Icons.auto_fix_high, Colors.deepOrange,
       'Algo que se corrigió en caja (por el sistema o a pedido del administrador). Dice qué había antes y cómo quedó.'),
 };
 
-const Set<String> _alertas = <String>{'ELIMINAR', 'ANULAR', 'LOGIN_FALLIDO', 'CORRECCION'};
+const Set<String> _alertas = <String>{'ELIMINAR', 'ANULAR', 'LOGIN_FALLIDO', 'CORRECCION', 'PERDON_MORA'};
 
 _AccionInfo _info(String accion) =>
     _acciones[accion] ??
