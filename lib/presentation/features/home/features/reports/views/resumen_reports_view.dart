@@ -112,7 +112,15 @@ class _ResumenReportsViewState extends State<ResumenReportsView> {
       ..writeln('💸 Prestado: ${_s(d['prestado'])} (${d['prestamosNuevos']} préstamos)')
       ..writeln('💰 Cobrado: ${_s(d['cobrado'])} (${d['pagos']} pagos)')
       ..writeln('🔁 Renovaciones: ${d['renovaciones']}')
-      ..writeln('✅ Liquidaciones: ${d['liquidaciones']}');
+      ..writeln('✅ Liquidaciones: ${d['liquidaciones']}')
+      ..writeln('🏷️ Ventas: ${_s((d['ventas'] as Map?)?['total'])} (${(d['ventas'] as Map?)?['cantidad'] ?? 0})');
+    final cj = d['caja'];
+    if (cj is Map) {
+      b.writeln('🏦 Caja: entró ${_s(cj['totalIngresos'])} · salió ${_s(cj['totalEgresos'])}');
+      for (final e in (cj['egresos'] as List? ?? [])) {
+        b.writeln('   − ${e['tipo']}: ${_s(e['total'])}');
+      }
+    }
     for (final e in medios.entries) {
       b.writeln('   · ${e.key}: ${_s(e.value)}');
     }
@@ -240,6 +248,13 @@ class _ResumenReportsViewState extends State<ResumenReportsView> {
           _Mini('✅ Liquidaciones', '${d['liquidaciones']}'),
         ],
       ),
+      const SizedBox(height: 8),
+      Row(
+        children: [
+          _Kpi('🏷️ Ventas', _s((d['ventas'] as Map?)?['total']), '${(d['ventas'] as Map?)?['cantidad'] ?? 0} ventas', Colors.blue),
+        ],
+      ),
+      ..._seccionCaja(d),
       const SizedBox(height: 14),
       const Text('¿Cómo te pagaron?',
           style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
@@ -294,6 +309,39 @@ class _ResumenReportsViewState extends State<ResumenReportsView> {
           label: const Text('Compartir resumen por WhatsApp'),
         ),
       ),
+    ];
+  }
+
+  /// Todo el dinero que entró y salió de caja en el periodo, por tipo (igual que Movimientos de Caja)
+  List<Widget> _seccionCaja(Map<String, dynamic> d) {
+    final c = d['caja'];
+    if (c is! Map) return const [];
+    List<Map<String, dynamic>> lista(dynamic v) => (v as List? ?? []).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+    final ingresos = lista(c['ingresos']);
+    final egresos = lista(c['egresos']);
+    Widget fila(Map<String, dynamic> e, Color col, String signo) => Padding(
+          padding: const EdgeInsets.symmetric(vertical: 3),
+          child: Row(children: [
+            Expanded(child: Text('${e['tipo']} (${e['cantidad']})')),
+            Text('$signo ${_s(e['total'])}', style: TextStyle(fontWeight: FontWeight.bold, color: col)),
+          ]),
+        );
+    final neto = _n(c['neto']);
+    return [
+      const SizedBox(height: 14),
+      const Text('Ingresos y egresos de caja', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+      const Text('Es lo mismo que ves en Movimientos de Caja, ordenado por tipo.', style: TextStyle(fontSize: 11.5, color: AppColors.secondaryText)),
+      const SizedBox(height: 6),
+      Text('Entró: ${_s(c['totalIngresos'])}', style: TextStyle(fontWeight: FontWeight.w600, color: Colors.green[800])),
+      if (ingresos.isEmpty) const Text('Sin ingresos en este periodo.', style: TextStyle(fontSize: 12)),
+      for (final e in ingresos) fila(e, Colors.green[800]!, '+'),
+      const SizedBox(height: 8),
+      Text('Salió: ${_s(c['totalEgresos'])}', style: TextStyle(fontWeight: FontWeight.w600, color: Colors.red[800])),
+      if (egresos.isEmpty) const Text('Sin egresos en este periodo.', style: TextStyle(fontSize: 12)),
+      for (final e in egresos) fila(e, Colors.red[800]!, '-'),
+      const SizedBox(height: 6),
+      Text('Diferencia de caja del periodo: ${neto >= 0 ? '+' : '-'}${_s(neto.abs())}${_n(c['apertura']) > 0 ? '  (apertura ${_s(c['apertura'])} aparte)' : ''}',
+          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
     ];
   }
 
