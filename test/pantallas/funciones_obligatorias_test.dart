@@ -1,0 +1,35 @@
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+
+/// Funciones que NO pueden desaparecer con una actualización. Si alguien las quita por error,
+/// esta prueba falla y la nueva versión no se publica.
+String leer(String ruta) => File(ruta).readAsStringSync();
+
+void main() {
+  test('Vender un bien con código ofrece Proforma, Boleta y Contrato', () {
+    final s = leer('lib/presentation/features/home/features/loans/widgets/vender_bien_page.dart');
+    expect(s.contains('enum _Doc { contrato, proforma, boleta }'), isTrue);
+    expect(s.contains('crearProformaPdf(datos)'), isTrue);
+  });
+
+  test('El ícono naranja de vender sigue en la lista de préstamos y en la vista del cliente', () {
+    final a = leer('lib/presentation/features/home/features/loans/views/loans_loaded_view.dart');
+    final b = leer('lib/presentation/features/home/features/loans/views/loan_client_view.dart');
+    expect(a.contains('abrirVenderBien('), isTrue);
+    expect(b.contains('abrirVenderBien('), isTrue);
+    expect(a.contains('Icons.sell'), isTrue);
+    expect(b.contains('Icons.sell'), isTrue);
+  });
+
+  test('El contrato de compra y venta ofrece la proforma cuando la empresa vende', () {
+    final s = leer('lib/presentation/app/utils/contrato_compraventa.dart');
+    expect(s.contains('Ver proforma (cotización)'), isTrue);
+    expect(s.contains('_generar(proforma: true)'), isTrue);
+  });
+
+  test('El módulo Proformas sigue abriendo su pantalla', () {
+    final s = leer('lib/presentation/features/home/features/main/views/main.dart');
+    expect(s.contains('ProformaView()'), isTrue);
+  });
+}
