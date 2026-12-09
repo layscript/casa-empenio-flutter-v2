@@ -837,11 +837,11 @@ class _ContratoCompraVentaPageState extends State<ContratoCompraVentaPage> {
         ),
       );
 
-  void _generar() {
+  void _generar({bool proforma = false}) {
     String? falta;
     if (c('nombre').text.trim().isEmpty) {
       falta = 'Escriba el nombre completo';
-    } else if (c('dni').text.trim().isEmpty) {
+    } else if (!proforma && c('dni').text.trim().isEmpty) {
       falta = 'Escriba el DNI';
     } else if (c('descripcion').text.trim().isEmpty) {
       falta = _esVehiculo ? 'Escriba qué vehículo es (ej. Moto lineal)' : 'Escriba qué artefacto es (ej. Televisor)';
@@ -876,6 +876,16 @@ class _ContratoCompraVentaPageState extends State<ContratoCompraVentaPage> {
       fecha: _fecha,
       formaPago: c('formaPago').text,
     );
+    // La proforma es solo una cotización para el cliente: no registra venta ni mueve caja
+    if (proforma) {
+      abrirVistaPdf(
+        context,
+        titulo: 'Proforma',
+        archivo: 'Proforma_${c('nombre').text.trim().replaceAll(' ', '_')}.pdf',
+        build: () => crearProformaPdf(datos),
+      );
+      return;
+    }
     abrirVistaPdf(
       context,
       titulo: 'Contrato listo',
@@ -962,6 +972,20 @@ class _ContratoCompraVentaPageState extends State<ContratoCompraVentaPage> {
             icon: const Icon(Icons.picture_as_pdf),
             label: const Text('Ver contrato (PDF)'),
           ),
+          if (!_empresaCompra) ...[
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              onPressed: () => _generar(proforma: true),
+              style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 14)),
+              icon: const Icon(Icons.request_quote),
+              label: const Text('Ver proforma (cotización)'),
+            ),
+            const Text(
+              'La proforma es solo una cotización para el cliente: no registra la venta ni mueve la caja.',
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 11, color: Colors.black54),
+            ),
+          ],
           const SizedBox(height: 6),
           const Text(
             'Desde la vista del PDF puede imprimir o compartir por WhatsApp.',
