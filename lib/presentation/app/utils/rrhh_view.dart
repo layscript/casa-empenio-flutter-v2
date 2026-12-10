@@ -628,7 +628,7 @@ class _HoyTabState extends State<_HoyTab> with AutomaticKeepAliveClientMixin {
       final r = await Future.wait([
         widget.api.get('/rrhh/asistencia/dia', {'fecha': _fecha, if (suc > 0) 'sucursalId': suc}),
         widget.api.get('/rrhh/resumen', {if (suc > 0) 'sucursalId': suc}),
-        widget.api.get('/rrhh/refrigerio', {'fecha': _fecha}),
+        widget.api.get('/rrhh/refrigerio', {'fecha': _fecha, if (suc > 0) 'sucursalId': suc}),
       ]);
       _dia = _mapa(r[0]);
       _resumen = _mapa(r[1]);
@@ -796,16 +796,31 @@ class _HoyTabState extends State<_HoyTab> with AutomaticKeepAliveClientMixin {
       if (mounted) _aviso(context, 'Elige a quién se le da el bono', error: true);
       return;
     }
-    try {
-      await widget.api.post('/rrhh/refrigerio/manual', {
-        'trabajadorId': _mapa(sel!['trabajador'])['id'], 'monto': double.tryParse(monto.text.replaceAll(',', '.')) ?? 0,
-        'motivo': motivo.text.trim(), 'fecha': _fecha, 'desdeCaja': caja, 'usuarioId': widget.api.usuarioId, 'usuarioNombre': widget.api.usuarioNombre,
-        'sucursalId': widget.api.sucursalId > 0 ? widget.api.sucursalId : null,
-      });
-      if (mounted) _aviso(context, 'Bono de refrigerio registrado');
-      _cargar();
-    } catch (e) {
-      if (mounted) _aviso(context, e.toString(), error: true);
+    var confirmarSucursal = false;
+    while (mounted) {
+      try {
+        await widget.api.post('/rrhh/refrigerio/manual', {
+          'trabajadorId': _mapa(sel!['trabajador'])['id'], 'monto': double.tryParse(monto.text.replaceAll(',', '.')) ?? 0,
+          'motivo': motivo.text.trim(), 'fecha': _fecha, 'desdeCaja': caja, 'usuarioId': widget.api.usuarioId, 'usuarioNombre': widget.api.usuarioNombre,
+          'sucursalId': widget.api.sucursalId > 0 ? widget.api.sucursalId : null,
+          if (confirmarSucursal) 'confirmarSucursal': true,
+        });
+        if (mounted) _aviso(context, 'Bono de refrigerio registrado');
+        _cargar();
+        break;
+      } catch (e) {
+        final m = e.toString();
+        if (m.contains('CONFIRMAR_SUCURSAL') && mounted) {
+          final si = await _confirmar(context, 'Otra sucursal', m.substring(m.indexOf('CONFIRMAR_SUCURSAL')).replaceFirst('CONFIRMAR_SUCURSAL: ', ''), si: 'Sí, registrar');
+          if (si) {
+            confirmarSucursal = true;
+            continue;
+          }
+          break;
+        }
+        if (mounted) _aviso(context, m, error: true);
+        break;
+      }
     }
   }
 
@@ -2294,6 +2309,8 @@ class _PagoSheetState extends State<_PagoSheet> {
     }
   }
 
+  bool _confirmoSucursal = false;
+
   Future<void> _enviar({bool confirmado = false}) async {
     final monto = double.tryParse(_monto.text.replaceAll(',', '.')) ?? 0;
     if (monto <= 0) {
@@ -2326,6 +2343,7 @@ class _PagoSheetState extends State<_PagoSheet> {
         'usuarioNombre': widget.api.usuarioNombre,
         'sucursalId': widget.api.sucursalId > 0 ? widget.api.sucursalId : null,
         if (confirmado) 'confirmarExceso': true,
+        if (_confirmoSucursal) 'confirmarSucursal': true,
       }, archivo: _fotoPath, firma: _firma);
       if (mounted) {
         Navigator.pop(context, true);
@@ -2333,6 +2351,14 @@ class _PagoSheetState extends State<_PagoSheet> {
       }
     } catch (e) {
       final m = e.toString();
+      if (m.contains('CONFIRMAR_SUCURSAL') && mounted) {
+        setState(() => _enviando = false);
+        if (await _confirmar(context, 'Otra sucursal', m.substring(m.indexOf('CONFIRMAR_SUCURSAL')).replaceFirst('CONFIRMAR_SUCURSAL: ', ''), si: 'Sí, registrar el pago')) {
+          _confirmoSucursal = true;
+          return _enviar(confirmado: confirmado);
+        }
+        return;
+      }
       if (m.startsWith('CONFIRMAR') && mounted) {
         setState(() => _enviando = false);
         if (await _confirmar(context, 'Adelanto alto', m.replaceFirst('CONFIRMAR: ', ''), si: 'Sí, dar el adelanto')) {

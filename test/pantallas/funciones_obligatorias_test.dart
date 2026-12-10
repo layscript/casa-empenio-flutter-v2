@@ -47,4 +47,11 @@ void main() {
     expect(leer('lib/data/remoto/http_loans_repository.dart'), contains('/prestamos/prestamos/medio-desembolso'));
     expect(leer('lib/presentation/features/home/features/loans/views/loan_client_view.dart'), contains('mostrarCambioMedioDesembolso'));
   });
+
+  test('RRHH avisa antes de pagar a personal de otra sucursal y el refrigerio solo lista la sucursal propia', () {
+    final f = leer('lib/presentation/app/utils/rrhh_view.dart');
+    expect(f, contains('CONFIRMAR_SUCURSAL'));
+    expect(f, contains('confirmarSucursal'));
+    expect(f, contains("'/rrhh/refrigerio', {'fecha': _fecha, if (suc > 0) 'sucursalId': suc}"));
+  });
 }
