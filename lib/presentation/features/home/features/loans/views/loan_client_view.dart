@@ -474,6 +474,21 @@ class _LoanClientViewState extends State<LoanClientView> {
                                     ),
                                   ),
 
+                                SizedBox(
+                                  height: 38,
+                                  width: 38,
+                                  child: IconButton(
+                                    tooltip: 'Cómo salió el dinero (efectivo / depósito)',
+                                    padding: EdgeInsets.zero,
+                                    onPressed: () => mostrarCambioMedioDesembolso(
+                                      context,
+                                      prestamoCodigo: prestamo?.codigo ?? 0,
+                                      monto: num.tryParse('${prestamo?.monto ?? 0}') ?? 0,
+                                    ),
+                                    icon: const Icon(Icons.account_balance,
+                                        color: Colors.blueGrey),
+                                  ),
+                                ),
                                 if (prestamo?.estado != 'VENCIDO')
                                   SizedBox(
                                     height: 38,

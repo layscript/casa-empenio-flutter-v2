@@ -114,6 +114,7 @@ abstract class LoansRepository {
   Future<Map<String, dynamic>?> estadoMora(int prestamoId);
 
   /// Perdona mora antes de cobrar (baja el interés pendiente; queda en Auditoría). Devuelve true si se hizo.
+  Future<bool> cambiarMedioDesembolso({required int prestamoId, required String userId, required String medioPago, String? banco});
   Future<bool> perdonarMora({required int prestamoId, required String userId, required double monto, required String motivo});
 
   /// Deshace el último perdón de mora.

@@ -1,3 +1,4 @@
+import 'package:casa_empenio_pe/presentation/app/utils/medio_desembolso.dart';
 import 'dart:async';
 
 import 'package:casa_empenio_pe/domain/domain.dart';
@@ -1073,6 +1074,11 @@ class LoansStepBloc extends Bloc<LoansStepEvent, LoansStepState> {
       );
 
       _respaldar();
+      if (!MedioDesembolso.completo) {
+        MedioDesembolso.medio = 'EFECTIVO';
+        MedioDesembolso.banco = null;
+        MedioDesembolso.completo = true;
+      }
       final result = await _loansRepository.saveLoan(
         cajaId: cajaId ?? state.cajaId,
         renew: false,

@@ -1,3 +1,4 @@
+import 'package:casa_empenio_pe/presentation/app/utils/medio_desembolso.dart';
 import 'package:casa_empenio_pe/presentation/app/utils/sesion_segura.dart';
 import 'dart:convert';
 import 'dart:io';
@@ -224,6 +225,8 @@ class HttpLoansRepository implements LoansRepository {
       'isRenewed': renew,
       'cajaId': cajaId,
       'sucursalId': sucursalId,
+      if (!renew) 'medioPago': MedioDesembolso.medio,
+      if (!renew && MedioDesembolso.banco != null) 'banco': MedioDesembolso.banco,
     };
     // Renovación inteligente: el servidor enlaza este préstamo con el anterior
     if (renew && parentLoanId != null && parentLoanId > 0) {
@@ -239,6 +242,7 @@ class HttpLoansRepository implements LoansRepository {
         return Left(message);
       } else {
         creado = true;
+        MedioDesembolso.reiniciar();
         // Crear historial
         await _customerRepository.createHistory(
           accion: 'CREAR',
@@ -516,6 +520,18 @@ class HttpLoansRepository implements LoansRepository {
       return b is Map<String, dynamic> ? b : null;
     } catch (_) {
       return null;
+    }
+  }
+
+  @override
+  Future<bool> cambiarMedioDesembolso({required int prestamoId, required String userId, required String medioPago, String? banco}) async {
+    ultimoErrorPago = null;
+    try {
+      await _dio.post<String>('/prestamos/prestamos/medio-desembolso', data: {'prestamoId': prestamoId, 'usuarioId': int.parse(userId), 'medioPago': medioPago, if (banco != null) 'banco': banco});
+      return true;
+    } catch (e) {
+      ultimoErrorPago = _motivoDelServidor(e);
+      return false;
     }
   }
 
