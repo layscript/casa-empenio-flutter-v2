@@ -7,6 +7,7 @@ import 'package:casa_empenio_pe/domain/domain.dart';
 import 'package:casa_empenio_pe/presentation/app/config/config.dart';
 import 'package:casa_empenio_pe/presentation/app/utils/custom_image_picker.dart';
 import 'package:dio/dio.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -50,6 +51,7 @@ class _ExpedientePageState extends State<ExpedientePage> {
 
   Map<String, dynamic>? _exp;
   Set<String> _roles = <String>{};
+  List<Map<String, dynamic>> _autorizaciones = <Map<String, dynamic>>[];
   List<Map<String, dynamic>> _huellas = <Map<String, dynamic>>[];
   bool _loading = true;
   bool _busy = false;
@@ -91,38 +93,49 @@ class _ExpedientePageState extends State<ExpedientePage> {
       }
       // 2) ¿Firma digital o ya firmó ante notario?
       if (!_roles.contains('CLIENTE')) {
-        final notarial = await showDialog<bool>(
+        final modo = await showDialog<String>(
           context: context,
           builder: (ctx) => AlertDialog(
             title: const Text('¿Cómo firma el cliente?'),
             content: const Text(
-                'Si el cliente ya firmó ante notario, solo se registra con una foto del contrato firmado. No necesita firma digital ni huella.'),
+                'Notario: solo foto del contrato firmado.\n'
+                'Autorización: el titular no está y mandó a alguien; se guarda su video, foto o captura.'),
             actions: [
               TextButton(
-                  onPressed: () => Navigator.pop(ctx, true),
+                  onPressed: () => Navigator.pop(ctx, 'notario'),
                   child: const Text('Ya firmó ante notario')),
+              TextButton(
+                  onPressed: () => Navigator.pop(ctx, 'autorizacion'),
+                  child: const Text('Con autorización de tercero')),
               ElevatedButton(
-                  onPressed: () => Navigator.pop(ctx, false),
+                  onPressed: () => Navigator.pop(ctx, 'digital'),
                   child: const Text('Firma digital y huella')),
             ],
           ),
         );
-        if (!mounted) return;
-        if (notarial == true) {
+        if (!mounted || modo == null) return;
+        if (modo == 'notario') {
           await _firmaNotarial();
           return;
         }
-        await _firmar('CLIENTE');
-        if (!mounted || !_roles.contains('CLIENTE')) return;
+        if (modo == 'autorizacion') {
+          await _autorizacionTercero();
+          if (!mounted || _autorizaciones.isEmpty) return;
+        } else {
+          await _firmar('CLIENTE');
+        }
+        if (!mounted || (!_roles.contains('CLIENTE') && _autorizaciones.isEmpty)) return;
       }
+      final porAutorizacion =
+          !_roles.contains('CLIENTE') && _autorizaciones.isNotEmpty;
       // 3) Firma del aval (solo si el préstamo tiene aval)
       final tieneAval = _avalNombre().isNotEmpty || _avalDni().isNotEmpty;
-      if (tieneAval && !_roles.contains('AVAL')) {
+      if (tieneAval && !_roles.contains('AVAL') && !porAutorizacion) {
         await _firmar('AVAL');
         if (!mounted) return;
       }
       // 4) Huella del cliente (opcional)
-      if (_huellas.isEmpty) {
+      if (_huellas.isEmpty && !porAutorizacion) {
         final capturar = await showDialog<bool>(
           context: context,
           builder: (ctx) => AlertDialog(
@@ -151,7 +164,7 @@ class _ExpedientePageState extends State<ExpedientePage> {
         if (!mounted) return;
       }
       // 6) Finalizar (pregunta antes de cerrar el expediente)
-      if (!_esFinal && _roles.contains('CLIENTE')) {
+      if (!_esFinal && (_roles.contains('CLIENTE') || _autorizaciones.isNotEmpty)) {
         await _finalizar();
       }
     } finally {
@@ -223,6 +236,19 @@ class _ExpedientePageState extends State<ExpedientePage> {
         }
       } catch (_) {}
     }
+
+    // Autorizaciones del titular a un tercero (video / foto / captura)
+    _autorizaciones = <Map<String, dynamic>>[];
+    try {
+      final r = await _dio
+          .get('/expediente/autorizaciones/prestamo/${widget.prestamoCodigo}');
+      final b = _body(r);
+      if (b is List) {
+        for (final a in b) {
+          if (a is Map) _autorizaciones.add(Map<String, dynamic>.from(a));
+        }
+      }
+    } catch (_) {}
 
     // Huella del cliente ya guardada
     _huellas = <Map<String, dynamic>>[];
@@ -430,8 +456,181 @@ class _ExpedientePageState extends State<ExpedientePage> {
         'prestamoId': widget.prestamoCodigo,
         'empresaUserId': _userId,
         'requireFirmas': true,
+        if (!_roles.contains('CLIENTE') && _autorizaciones.isNotEmpty)
+          'firmaPorAutorizacion': true,
       });
     }, 'Expediente finalizado');
+  }
+
+  /// El titular no está: autorizó (video, foto o captura) a un familiar/encargado a traer el bien.
+  /// Se guarda la evidencia en el expediente; la firma de quien trae el bien es opcional.
+  Future<void> _autorizacionTercero() async {
+    final nombre = TextEditingController();
+    final dni = TextEditingController();
+    final parentesco = TextEditingController();
+    final medio = TextEditingController(text: 'WhatsApp');
+    final obs = TextEditingController();
+    XFile? foto;
+    PlatformFile? archivo;
+    String tipo = 'VIDEO';
+    final ok = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setD) => AlertDialog(
+          title: const Text('Autorización del titular'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                    'El titular no está presente. Sube su video, foto o captura donde autoriza a quien trae el bien.',
+                    style: TextStyle(fontSize: 13)),
+                const SizedBox(height: 10),
+                TextField(
+                    controller: nombre,
+                    textCapitalization: TextCapitalization.words,
+                    decoration: const InputDecoration(
+                        labelText: 'Quien trae el bien (nombre)')),
+                TextField(
+                    controller: dni,
+                    keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(labelText: 'DNI (opcional)')),
+                TextField(
+                    controller: parentesco,
+                    decoration: const InputDecoration(
+                        labelText: 'Parentesco (hermano, madre, padre…)')),
+                TextField(
+                    controller: medio,
+                    decoration: const InputDecoration(
+                        labelText: 'Cómo llegó la autorización (WhatsApp…)')),
+                TextField(
+                    controller: obs,
+                    decoration: const InputDecoration(
+                        labelText: 'Nota (opcional)')),
+                const SizedBox(height: 12),
+                Wrap(spacing: 8, runSpacing: 8, children: [
+                  OutlinedButton.icon(
+                    icon: const Icon(Icons.videocam),
+                    label: const Text('Video'),
+                    onPressed: () async {
+                      final r = await FilePicker.platform
+                          .pickFiles(type: FileType.video);
+                      if (r != null && r.files.isNotEmpty) {
+                        setD(() {
+                          archivo = r.files.first;
+                          foto = null;
+                          tipo = 'VIDEO';
+                        });
+                      }
+                    },
+                  ),
+                  OutlinedButton.icon(
+                    icon: const Icon(Icons.photo),
+                    label: const Text('Foto / captura'),
+                    onPressed: () async {
+                      final x = await ImagePicker()
+                          .pickImage(source: ImageSource.gallery);
+                      if (x != null) {
+                        setD(() {
+                          foto = x;
+                          archivo = null;
+                          tipo = 'CAPTURA';
+                        });
+                      }
+                    },
+                  ),
+                ]),
+                const SizedBox(height: 6),
+                Text(
+                    foto != null
+                        ? 'Imagen: ${foto!.name}'
+                        : archivo != null
+                            ? 'Video: ${archivo!.name}'
+                            : 'Aún no eligió el video, foto o captura',
+                    style: const TextStyle(fontSize: 12)),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: const Text('Cancelar')),
+            ElevatedButton(
+                onPressed: () {
+                  if (nombre.text.trim().length < 3 ||
+                      (foto == null && archivo?.path == null)) {
+                    ScaffoldMessenger.of(ctx).showSnackBar(const SnackBar(
+                        content: Text(
+                            'Escribe el nombre de quien trae el bien y elige la evidencia')));
+                    return;
+                  }
+                  Navigator.pop(ctx, true);
+                },
+                child: const Text('Guardar')),
+          ],
+        ),
+      ),
+    );
+    if (ok != true || !mounted) return;
+    await _accion(() async {
+      final path = foto?.path ?? archivo!.path!;
+      final nombreArchivo = foto?.name ?? archivo!.name;
+      final form = FormData.fromMap({
+        'prestamoId': widget.prestamoCodigo,
+        'usuarioId': _userId,
+        'autorizadoNombre': nombre.text.trim(),
+        'autorizadoDni': dni.text.trim(),
+        'parentesco': parentesco.text.trim(),
+        'medio': medio.text.trim(),
+        'observacion': obs.text.trim(),
+        'tipo': tipo,
+        'archivo': await MultipartFile.fromFile(path, filename: nombreArchivo),
+      });
+      await _dio.post('/expediente/autorizaciones', data: form);
+    }, 'Autorización del titular guardada en el expediente');
+    if (!mounted) return;
+    final firma = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('¿Quien trae el bien va a firmar?'),
+        content: const Text(
+            'Si no quiere firmar, no hay problema: la autorización del titular queda como respaldo y el contrato se puede finalizar igual.'),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('No firma')),
+          ElevatedButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Sí, firma')),
+        ],
+      ),
+    );
+    if (firma == true && mounted) {
+      final r = await showDialog<_FirmaResultado>(
+        context: context,
+        barrierDismissible: false,
+        builder: (_) => _FirmaDialog(
+          titulo: 'Firma de quien trae el bien',
+          pedirDatos: true,
+          nombreInicial: nombre.text.trim(),
+          dniInicial: dni.text.trim(),
+        ),
+      );
+      if (r != null) {
+        await _accion(() async {
+          await _dio.post('/expediente/firmas', data: {
+            'prestamoId': widget.prestamoCodigo,
+            'expedienteId': _exp?['id'],
+            'rol': 'AUTORIZADO',
+            'firmante': r.nombre,
+            if (r.dni.isNotEmpty) 'dni': r.dni,
+            'firmaBase64': 'data:image/png;base64,${base64Encode(r.png)}',
+          });
+        }, 'Firma de quien trae el bien registrada');
+      }
+    }
   }
 
   /// El cliente ya firmó ante notario: solo se guarda la foto del contrato firmado y se cierra el expediente.
@@ -658,6 +857,15 @@ class _ExpedientePageState extends State<ExpedientePage> {
                         children: [
                           _chipFirma('Cliente', 'CLIENTE'),
                           _chipFirma('Aval', 'AVAL'),
+                          if (_autorizaciones.isNotEmpty)
+                            Chip(
+                              avatar: const Icon(Icons.check_circle,
+                                  color: Colors.green, size: 18),
+                              label: Text(
+                                  'Autorización del titular (${_autorizaciones.length})'),
+                            ),
+                          if (_roles.contains('AUTORIZADO'))
+                            _chipFirma('Encargado', 'AUTORIZADO'),
                           _chipFirma('Empresa', 'EMPRESA'),
                           _chipHuella(),
                         ],
@@ -686,6 +894,8 @@ class _ExpedientePageState extends State<ExpedientePage> {
                           Icons.gavel, _firmaNotarial),
                       _boton('Firma del cliente', Icons.draw,
                           () => _firmar('CLIENTE')),
+                      _boton('Firma con autorización de tercero (video/foto)',
+                          Icons.verified_user, _autorizacionTercero),
                       _boton('Firma del aval', Icons.draw_outlined,
                           () => _firmar('AVAL')),
                       _boton(

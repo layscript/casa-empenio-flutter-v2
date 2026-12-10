@@ -32,4 +32,13 @@ void main() {
     final s = leer('lib/presentation/features/home/features/main/views/main.dart');
     expect(s.contains('ProformaView()'), isTrue);
   });
+
+  test('El expediente permite firmar con autorización de tercero (video/foto) y finalizar sin firma del titular', () {
+    final f = File('lib/presentation/app/utils/expediente_page.dart').readAsStringSync();
+    expect(f, contains('_autorizacionTercero'));
+    expect(f, contains('/expediente/autorizaciones'));
+    expect(f, contains('firmaPorAutorizacion'));
+    expect(f, contains('Firma con autorización de tercero'));
+    expect(f, contains('No firma'));
+  });
 }
