@@ -5,6 +5,7 @@ import 'package:casa_empenio_pe/domain/domain.dart';
 import 'package:casa_empenio_pe/presentation/app/config/config.dart';
 import 'package:casa_empenio_pe/presentation/app/utils/categorias_orden_view.dart';
 import 'package:casa_empenio_pe/presentation/app/utils/modulo_pantalla.dart';
+import 'package:casa_empenio_pe/presentation/app/utils/pagados_sin_liquidar_tab.dart';
 import 'package:dio/dio.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
@@ -118,7 +119,7 @@ class AdministracionView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return DefaultTabController(
-      length: 9,
+      length: 10,
       child: Column(
         children: [
           Container(
@@ -136,6 +137,7 @@ class AdministracionView extends StatelessWidget {
                 Tab(icon: Icon(Icons.playlist_add_check), text: 'Campos'),
                 Tab(icon: Icon(Icons.category), text: 'Catálogos'),
                 Tab(icon: Icon(Icons.tune), text: 'Sistema'),
+                Tab(icon: Icon(Icons.inventory_2), text: 'Sin liquidar'),
               ],
             ),
           ),
@@ -151,6 +153,7 @@ class AdministracionView extends StatelessWidget {
                 _CamposTab(),
                 _CatalogosTab(),
                 _SistemaTab(),
+                PagadosSinLiquidarTab(),
               ],
             ),
           ),

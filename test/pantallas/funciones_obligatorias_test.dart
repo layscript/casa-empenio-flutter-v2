@@ -54,4 +54,9 @@ void main() {
     expect(f, contains('confirmarSucursal'));
     expect(f, contains("'/rrhh/refrigerio', {'fecha': _fecha, if (suc > 0) 'sucursalId': suc}"));
   });
+
+  test('Administración tiene la pestaña para cerrar préstamos pagados sin liquidar', () {
+    expect(leer('lib/presentation/app/utils/administracion_view.dart'), contains('PagadosSinLiquidarTab()'));
+    expect(leer('lib/presentation/app/utils/pagados_sin_liquidar_tab.dart'), contains('/prestamos/prestamos/pagados-sin-liquidar'));
+  });
 }
