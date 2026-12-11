@@ -134,21 +134,23 @@ class _PagadosSinLiquidarTabState extends State<PagadosSinLiquidarTab> {
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(children: [
-            Expanded(
-              child: TextField(
-                controller: _numero,
-                keyboardType: TextInputType.number,
-                decoration: const InputDecoration(
-                    labelText: 'Buscar préstamo por número (ej. 9202)', isDense: true, border: OutlineInputBorder()),
-                onSubmitted: (_) => _revisar(),
-              ),
-            ),
-            const SizedBox(width: 8),
-            ElevatedButton(onPressed: _revisando ? null : _revisar, child: const Text('Revisar')),
-          ]),
+          TextField(
+            controller: _numero,
+            keyboardType: TextInputType.number,
+            textInputAction: TextInputAction.search,
+            decoration: const InputDecoration(
+                labelText: 'Buscar préstamo por número (ej. 9202)',
+                border: OutlineInputBorder()),
+            onSubmitted: (_) => _revisar(),
+          ),
+          const SizedBox(height: 6),
+          ElevatedButton.icon(
+            icon: const Icon(Icons.search),
+            label: Text(_revisando ? 'Revisando…' : 'Revisar préstamo'),
+            onPressed: _revisando ? null : _revisar,
+          ),
           if (x != null)
             Card(
               margin: const EdgeInsets.only(top: 8),
@@ -230,6 +232,7 @@ class _PagadosSinLiquidarTabState extends State<PagadosSinLiquidarTab> {
       return Center(child: Padding(padding: const EdgeInsets.all(20), child: Text(_error!)));
     }
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Container(
           width: double.infinity,

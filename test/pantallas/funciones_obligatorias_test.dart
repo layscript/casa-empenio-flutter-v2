@@ -68,4 +68,10 @@ void main() {
   test('Sin liquidar permite buscar un préstamo por número y ver por qué no sale', () {
     expect(leer('lib/presentation/app/utils/pagados_sin_liquidar_tab.dart'), contains('revisar-sin-liquidar'));
   });
+
+  test('Sin liquidar: el buscador ocupa todo el ancho para poder escribir', () {
+    final f = leer('lib/presentation/app/utils/pagados_sin_liquidar_tab.dart');
+    expect(f, contains('CrossAxisAlignment.stretch'));
+    expect(f, contains('Buscar préstamo por número'));
+  });
 }
