@@ -4,6 +4,7 @@ import 'package:casa_empenio_pe/presentation/app/utils/validators.dart';
 import 'package:casa_empenio_pe/presentation/features/home/features/cajas/widgets/desglose_medios.dart';
 import 'package:casa_empenio_pe/presentation/features/home/features/cajas/widgets/leading_download_cajas.dart';
 import 'package:casa_empenio_pe/presentation/features/home/features/cajas/widgets/movimientos_analisis.dart';
+import 'package:casa_empenio_pe/presentation/features/home/features/cajas/widgets/resumen_caja_texto.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
@@ -144,6 +145,7 @@ class _MovementsViewState extends State<MovementsView> {
             ),
             onPressed: () => setState(() => _nuevoPrimero = !_nuevoPrimero),
           ),
+          ResumenCajaTextoButton(cajaId: widget.id),
           LeadingDownloadCajas(movimientos: widget.movimientos),
         ],
       ),

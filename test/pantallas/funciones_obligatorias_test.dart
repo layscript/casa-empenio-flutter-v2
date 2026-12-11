@@ -74,4 +74,9 @@ void main() {
     expect(f, contains('CrossAxisAlignment.stretch'));
     expect(f, contains('Buscar préstamo por número'));
   });
+
+  test('Movimientos de Caja tiene el botón de resumen para revisar y compartir', () {
+    expect(leer('lib/presentation/features/home/features/cajas/views/movements_view.dart'), contains('ResumenCajaTextoButton'));
+    expect(leer('lib/presentation/features/home/features/cajas/widgets/resumen_caja_texto.dart'), contains('/resumen-texto'));
+  });
 }
