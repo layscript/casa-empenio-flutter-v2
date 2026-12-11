@@ -21,6 +21,9 @@ class _PagadosSinLiquidarTabState extends State<PagadosSinLiquidarTab> {
   bool _cargando = true;
   bool _enviando = false;
   String? _error;
+  final TextEditingController _numero = TextEditingController();
+  Map<String, dynamic>? _revision;
+  bool _revisando = false;
 
   Dio _crear() {
     final dio = crearDio(BaseOptions(
@@ -73,6 +76,114 @@ class _PagadosSinLiquidarTabState extends State<PagadosSinLiquidarTab> {
       _error = _msg(e);
     }
     if (mounted) setState(() => _cargando = false);
+  }
+
+  Future<void> _revisar() async {
+    final n = int.tryParse(_numero.text.trim());
+    if (n == null) return;
+    setState(() {
+      _revisando = true;
+      _revision = null;
+    });
+    try {
+      final r = await _dio.get('/prestamos/prestamos/revisar-sin-liquidar/$n');
+      final b = r.data is Map ? r.data['body'] : null;
+      if (b is Map) _revision = Map<String, dynamic>.from(b);
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(_msg(e))));
+    }
+    if (mounted) setState(() => _revisando = false);
+  }
+
+  Future<void> _cerrarRevisado() async {
+    final x = _revision;
+    if (x == null) return;
+    final id = (x['codigo'] as num).toInt();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('¿Cerrar el préstamo N° ${id.toString().padLeft(6, '0')}?'),
+        content: Text(
+            'Quedará LIQUIDADO: lo que falta cobrar (${_m(x['saldo'])}) queda como perdonado y el bien sale del almacén y de la tienda. No se mueve dinero de caja.\n\nSolo hazlo si ese cliente ya canceló lo acordado.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancelar')),
+          ElevatedButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Sí, cerrar')),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    setState(() => _enviando = true);
+    try {
+      await _dio.post('/prestamos/prestamos/cerrar-pagados-sin-liquidar', data: {
+        'ids': [id],
+        'forzar': true,
+        'usuarioId': context.read<Preferences>().token?.id ?? 0,
+      });
+      _revision = null;
+      _numero.clear();
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Préstamo cerrado como liquidado')));
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(_msg(e))));
+    }
+    if (mounted) setState(() => _enviando = false);
+    await _cargar();
+  }
+
+  Widget _buscador() {
+    final x = _revision;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(children: [
+            Expanded(
+              child: TextField(
+                controller: _numero,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(
+                    labelText: 'Buscar préstamo por número (ej. 9202)', isDense: true, border: OutlineInputBorder()),
+                onSubmitted: (_) => _revisar(),
+              ),
+            ),
+            const SizedBox(width: 8),
+            ElevatedButton(onPressed: _revisando ? null : _revisar, child: const Text('Revisar')),
+          ]),
+          if (x != null)
+            Card(
+              margin: const EdgeInsets.only(top: 8),
+              child: Padding(
+                padding: const EdgeInsets.all(10),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('N° ${(x['codigo'] as num).toInt().toString().padLeft(6, '0')} · ${x['cliente'] ?? ''}',
+                        style: const TextStyle(fontWeight: FontWeight.w700)),
+                    Text('${x['estado']} · ${x['bienes'] ?? ''}'),
+                    Text('Debía ${_m(x['total'])} · pagó ${_m(x['pagado'])} (${x['nPagos']} pago/s) · falta ${_m(x['saldo'])}'),
+                    if (((x['ventasRegistradas'] as num?) ?? 0) > 0) const Text('⚠ Tiene una venta registrada del bien'),
+                    if (x['ventaAutorizada'] != null) Text('Venta con autorización: ${x['ventaAutorizada']}'),
+                    const SizedBox(height: 6),
+                    if (((x['motivos'] as List?) ?? const []).isEmpty)
+                      const Text('Cumple todo: debería salir en la lista.', style: TextStyle(color: Colors.green))
+                    else
+                      for (final m in (x['motivos'] as List)) Text('• $m', style: const TextStyle(color: Colors.deepOrange)),
+                    if (x['puedeCerrar'] == true)
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: ElevatedButton.icon(
+                          icon: const Icon(Icons.check_circle),
+                          label: const Text('Cerrar como liquidado'),
+                          onPressed: _enviando ? null : _cerrarRevisado,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
   }
 
   String _m(dynamic v) => 'S/ ${((v as num?) ?? 0).toStringAsFixed(2)}';
@@ -128,6 +239,7 @@ class _PagadosSinLiquidarTabState extends State<PagadosSinLiquidarTab> {
               'Préstamos en venta o vencidos que ya tienen pagos cobrados pero no se liquidaron, por eso su bien sigue en el almacén o la tienda. Marca los que ya están cancelados y ciérralos.',
               style: TextStyle(fontSize: 13)),
         ),
+        _buscador(),
         Expanded(
           child: _lista.isEmpty
               ? const Center(child: Text('No hay préstamos pagados sin liquidar'))

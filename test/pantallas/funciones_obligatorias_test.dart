@@ -64,4 +64,8 @@ void main() {
     expect(leer('lib/presentation/features/home/features/loans/views/loans_loaded_view.dart'), contains('mostrarCambioMedioDesembolso'));
     expect(leer('lib/presentation/features/home/features/loans/views/loan_client_view.dart'), contains('mostrarCambioMedioDesembolso'));
   });
+
+  test('Sin liquidar permite buscar un préstamo por número y ver por qué no sale', () {
+    expect(leer('lib/presentation/app/utils/pagados_sin_liquidar_tab.dart'), contains('revisar-sin-liquidar'));
+  });
 }
