@@ -7,6 +7,12 @@ import 'package:share_plus/share_plus.dart';
 
 /// Botón de la pantalla Movimientos de Caja: arma un resumen en texto de la caja (cada movimiento, totales por medio de pago,
 /// efectivo que debería haber y lo raro: repetidos, anulados) para copiarlo o mandarlo por WhatsApp. Solo lee, no cambia nada.
+/// Fecha de hoy en hora de Lima (UTC-5), como yyyy-MM-dd
+String _hoyLima() {
+  final d = DateTime.now().toUtc().subtract(const Duration(hours: 5));
+  return '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+}
+
 class ResumenCajaTextoButton extends StatelessWidget {
   const ResumenCajaTextoButton({super.key, required this.cajaId});
 
@@ -14,9 +20,11 @@ class ResumenCajaTextoButton extends StatelessWidget {
 
   Future<void> _abrir(BuildContext context) async {
     final dif = TextEditingController();
+    var soloHoy = true;
     final seguir = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setD) => AlertDialog(
         title: const Text('Resumen de la caja'),
         content: Column(
           mainAxisSize: MainAxisSize.min,
@@ -34,12 +42,21 @@ class ResumenCajaTextoButton extends StatelessWidget {
                   hintText: 'Ej. 100',
                   border: OutlineInputBorder()),
             ),
+            CheckboxListTile(
+              contentPadding: EdgeInsets.zero,
+              dense: true,
+              value: soloHoy,
+              onChanged: (v) => setD(() => soloHoy = v == true),
+              title: const Text('Solo los movimientos de hoy', style: TextStyle(fontSize: 13)),
+              subtitle: const Text('Quítalo para ver toda la caja (si lleva varios días abierta)', style: TextStyle(fontSize: 11)),
+            ),
           ],
         ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancelar')),
           ElevatedButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Armar resumen')),
         ],
+      ),
       ),
     );
     if (seguir != true || !context.mounted) return;
@@ -51,7 +68,7 @@ class ResumenCajaTextoButton extends StatelessWidget {
       ));
       final d = double.tryParse(dif.text.replaceAll(',', '.').trim());
       final r = await dio.get('/finanza/caja/$cajaId/resumen-texto',
-          queryParameters: {if (d != null && d > 0) 'diferencia': d});
+          queryParameters: {if (d != null && d > 0) 'diferencia': d, if (soloHoy) 'dia': _hoyLima()});
       final b = r.data is Map ? r.data['body'] : null;
       final texto = b is Map ? '${b['texto'] ?? ''}' : '';
       if (texto.isEmpty) throw Exception('No se pudo armar el resumen');
