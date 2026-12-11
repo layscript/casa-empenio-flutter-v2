@@ -1047,6 +1047,26 @@ class _LoansLoadedViewState extends State<LoansLoadedView> {
                                           ),
                                         ),
 
+                                      if (prestamo != null &&
+                                          !['LIQUIDADO', 'PAGADO'].contains(prestamo.estado))
+                                        SizedBox(
+                                          height: 38,
+                                          width: 38,
+                                          child: IconButton(
+                                            padding: EdgeInsets.zero,
+                                            tooltip: 'Cómo salió el dinero (efectivo / depósito)',
+                                            onPressed: () => mostrarCambioMedioDesembolso(
+                                              context,
+                                              prestamoCodigo: prestamo.codigo ?? 0,
+                                              monto: num.tryParse('${prestamo.monto ?? 0}') ?? 0,
+                                            ),
+                                            icon: const Icon(
+                                              Icons.account_balance,
+                                              color: Colors.blueGrey,
+                                            ),
+                                          ),
+                                        ),
+
                                       if (prestamo?.estado != 'VENCIDO')
                                         SizedBox(
                                           height: 38,

@@ -59,4 +59,9 @@ void main() {
     expect(leer('lib/presentation/app/utils/administracion_view.dart'), contains('PagadosSinLiquidarTab()'));
     expect(leer('lib/presentation/app/utils/pagados_sin_liquidar_tab.dart'), contains('/prestamos/prestamos/pagados-sin-liquidar'));
   });
+
+  test('El ícono de depósito está en la Lista de Préstamos y en el Detalle del Cliente', () {
+    expect(leer('lib/presentation/features/home/features/loans/views/loans_loaded_view.dart'), contains('mostrarCambioMedioDesembolso'));
+    expect(leer('lib/presentation/features/home/features/loans/views/loan_client_view.dart'), contains('mostrarCambioMedioDesembolso'));
+  });
 }
