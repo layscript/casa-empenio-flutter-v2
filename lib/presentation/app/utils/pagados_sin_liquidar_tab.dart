@@ -86,7 +86,7 @@ class _PagadosSinLiquidarTabState extends State<PagadosSinLiquidarTab> {
       builder: (ctx) => AlertDialog(
         title: Text('¿Cerrar ${elegidos.length} préstamo(s)?'),
         content: Text(
-            'Se marcan como LIQUIDADOS: lo que falta cobrar (${_m(sobrante)} en total) queda como perdonado y los bienes salen del almacén y de la tienda. No se mueve dinero de caja.\n\nSolo hazlo si ese cliente ya canceló lo acordado.'),
+            'Se marcan como LIQUIDADOS: lo que falta cobrar (${_m(sobrante)} en total) queda como perdonado y los bienes salen del almacén y de la tienda. No se mueve dinero de caja.\n\nSi alguno tiene una venta registrada o en curso, revisa antes que el bien no se haya vendido a otra persona.\n\nSolo hazlo si ese cliente ya canceló lo acordado.'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancelar')),
           ElevatedButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Sí, cerrar')),
@@ -143,7 +143,9 @@ class _PagadosSinLiquidarTabState extends State<PagadosSinLiquidarTab> {
                         onChanged: (v) => setState(() => v == true ? _sel.add(id) : _sel.remove(id)),
                         title: Text('N° ${id.toString().padLeft(6, '0')} · ${x['cliente'] ?? ''}'),
                         subtitle: Text(
-                            '${x['estado']} · ${x['bienes'] ?? ''}\nDebía ${_m(x['total'])} · pagó ${_m(x['pagado'])} · falta ${_m(x['saldo'])}'),
+                            '${x['estado']} · ${x['bienes'] ?? ''}\nDebía ${_m(x['total'])} · pagó ${_m(x['pagado'])} · falta ${_m(x['saldo'])}'
+                            '${((x['ventasRegistradas'] as num?) ?? 0) > 0 ? '\n⚠ Tiene una venta registrada del bien' : ''}'
+                            '${x['ventaAutorizada'] == 'ACTIVA' ? '\n⚠ Tiene una venta con autorización en curso (se anula al cerrar)' : ''}'),
                         isThreeLine: true,
                       );
                     },
