@@ -242,7 +242,7 @@ class _PagadosSinLiquidarTabState extends State<PagadosSinLiquidarTab> {
               'Préstamos en venta o vencidos que ya tienen pagos cobrados pero no se liquidaron, por eso su bien sigue en el almacén o la tienda. Marca los que ya están cancelados y ciérralos.',
               style: TextStyle(fontSize: 13)),
         ),
-        _buscador(),
+        Flexible(fit: FlexFit.loose, child: SingleChildScrollView(child: _buscador())),
         Expanded(
           child: _lista.isEmpty
               ? const Center(child: Text('No hay préstamos pagados sin liquidar'))
