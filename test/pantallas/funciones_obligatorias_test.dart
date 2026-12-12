@@ -131,4 +131,10 @@ void main() {
     expect(leer('lib/presentation/features/home/features/loans/feature/loans_step/views/loans_step_two_view.dart').contains('esMonto: true'), isTrue);
     expect(leer('lib/presentation/features/home/features/loans/widgets/payment_loan_dialog_client.dart').contains('esMonto: true'), isTrue);
   });
+
+  test('Emitir boleta/factura manual: vista previa con Editar y confirmación', () {
+    final c = leer('lib/presentation/app/utils/sunat_view.dart');
+    expect(c.contains('_confirmarYEmitir'), isTrue);
+    expect(c.contains('Una vez emitido ya no se puede editar'), isTrue);
+  });
 }

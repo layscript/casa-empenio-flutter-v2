@@ -826,6 +826,45 @@ class _EmitirTabState extends State<_EmitirTab> with AutomaticKeepAliveClientMix
     return '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
   }
 
+  /// Vista previa antes de emitir: se revisa todo y se puede volver a EDITAR. Una vez emitido ya no se corrige (solo se anula).
+  Future<void> _confirmarYEmitir() async {
+    final doc = _doc.text.trim();
+    final esFactura = doc.length == 11;
+    final total = _total;
+    final ok = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => AlertDialog(
+        title: Text(esFactura ? 'Revisa la factura antes de emitir' : 'Revisa la boleta antes de emitir'),
+        content: SingleChildScrollView(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+            Text('Cliente: ${_nombre.text.trim().isEmpty ? '(sin nombre)' : _nombre.text.trim()}'),
+            Text('Documento: ${doc.isEmpty ? '(sin documento)' : doc}'),
+            if (_dir.text.trim().isNotEmpty) Text('Dirección: ${_dir.text.trim()}'),
+            Text('Fecha: ${_fechaIso(_diasAtras)}'),
+            const Divider(),
+            for (final i in _items)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 2),
+                child: Text('${i.desc.text.trim()}\n   ${i.cant.text.trim()} x ${textoMonto(parseMonto(i.precio.text) ?? 0)}'),
+              ),
+            const Divider(),
+            Text('TOTAL: ${textoMonto(total)}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+            Text(montoEnLetras(total), style: const TextStyle(fontWeight: FontWeight.w600)),
+            const SizedBox(height: 10),
+            const Text('¿Está seguro de emitir? Una vez emitido ya no se puede editar; solo se puede anular con nota de crédito.',
+                style: TextStyle(color: Colors.red, fontSize: 12)),
+          ]),
+        ),
+        actions: [
+          TextButton.icon(onPressed: () => Navigator.pop(ctx, false), icon: const Icon(Icons.edit), label: const Text('Editar')),
+          FilledButton.icon(onPressed: () => Navigator.pop(ctx, true), icon: const Icon(Icons.check), label: const Text('Sí, emitir')),
+        ],
+      ),
+    );
+    if (ok == true && mounted && !_enviando) await _emitir();
+  }
+
   Future<void> _emitir() async {
     setState(() {
       _enviando = true;
@@ -939,7 +978,7 @@ class _EmitirTabState extends State<_EmitirTab> with AutomaticKeepAliveClientMix
       Row(children: [
         Expanded(
           child: ElevatedButton.icon(
-            onPressed: _enviando || _total <= 0 ? null : _emitir,
+            onPressed: _enviando || _total <= 0 ? null : _confirmarYEmitir,
             icon: _enviando ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.send),
             label: Text(_enviando ? 'Enviando a SUNAT…' : 'Emitir'),
           ),
