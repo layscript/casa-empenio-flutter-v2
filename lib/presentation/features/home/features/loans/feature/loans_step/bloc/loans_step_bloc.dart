@@ -1037,6 +1037,8 @@ class LoansStepBloc extends Bloc<LoansStepEvent, LoansStepState> {
       } else if ((loansLocalState?.documentClient ?? state.documentClient) == null ||
           (loansLocalState?.documentClient ?? state.documentClient)!.trim().isEmpty) {
         faltante = 'Falta el DNI del cliente';
+      } else if (MedioDesembolso.faltaCaptura) {
+        faltante = 'Falta adjuntar la captura del ${MedioDesembolso.medio == 'DEPOSITO' ? 'depósito' : MedioDesembolso.medio == 'YAPE' ? 'Yape' : 'pago'} (evidencia de cómo se entregó el préstamo)';
       }
       if (faltante != null) {
         emit(state.copyWith(loansStepStatusSaved: LoansStepStatus.error, message: faltante));

@@ -79,4 +79,16 @@ void main() {
     expect(leer('lib/presentation/features/home/features/cajas/views/movements_view.dart'), contains('ResumenCajaTextoButton'));
     expect(leer('lib/presentation/features/home/features/cajas/widgets/resumen_caja_texto.dart'), contains('/resumen-texto'));
   });
+
+  test('Los reportes muestran cómo se entregó el préstamo (Yape/depósito) y se pide la captura de evidencia', () {
+    final r = leer('lib/presentation/features/home/features/reports/views/contract/widgets/list_prestamos.dart');
+    final e = leer('lib/presentation/app/utils/desembolso_evidencia.dart');
+    final b = leer('lib/presentation/features/home/features/loans/feature/loans_step/bloc/loans_step_bloc.dart');
+    final p = leer('lib/presentation/features/home/features/loans/feature/loans_step/views/loans_step_two_view.dart');
+    expect(r.contains('IconoMedioDesembolso('), isTrue);
+    expect(e.contains('/prestamos/prestamos/evidencia-desembolso'), isTrue);
+    expect(e.contains('/prestamos/prestamos/medios-desembolso'), isTrue);
+    expect(b.contains('MedioDesembolso.faltaCaptura'), isTrue);
+    expect(p.contains('SelectorMedioConCaptura()'), isTrue);
+  });
 }

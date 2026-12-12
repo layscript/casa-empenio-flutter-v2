@@ -109,8 +109,18 @@ class _ListPrestamos extends StatelessWidget {
                                 subtitle: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    Text(
-                                      '$fechaFormateada - ${prestamo.estado}',
+                                    Row(
+                                      children: [
+                                        Flexible(
+                                          child: Text(
+                                            '$fechaFormateada - ${prestamo.estado}',
+                                          ),
+                                        ),
+                                        // Yape / Plin / depósito (en efectivo no se muestra nada)
+                                        IconoMedioDesembolso(
+                                          prestamoCodigo: prestamo.codigo ?? 0,
+                                        ),
+                                      ],
                                     ),
                                     const SizedBox(height: 3),
                                     Text(

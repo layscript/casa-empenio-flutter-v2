@@ -4,10 +4,15 @@ class MedioDesembolso {
   static String medio = 'EFECTIVO';
   static String? banco;
   static bool completo = true;
+  /// Captura (Yape/Plin/depósito) elegida antes de guardar; se sube cuando el préstamo ya tiene código.
+  static String? capturaPath;
+
+  static bool get faltaCaptura => completo && medio != 'EFECTIVO' && capturaPath == null;
 
   static void reiniciar() {
     medio = 'EFECTIVO';
     banco = null;
     completo = true;
+    capturaPath = null;
   }
 }

@@ -1,5 +1,6 @@
 import 'package:casa_empenio_pe/data/remoto/http_loans_repository.dart' show ultimoErrorPago;
 import 'package:casa_empenio_pe/domain/domain.dart';
+import 'package:casa_empenio_pe/presentation/app/utils/desembolso_evidencia.dart';
 import 'package:casa_empenio_pe/presentation/app/widgets/selector_medio_pago.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -72,6 +73,14 @@ Future<bool> mostrarCambioMedioDesembolso(
         content: Text(hecho
             ? 'Listo: el préstamo salió por $medio'
             : (ultimoErrorPago ?? 'No se pudo cambiar'))));
+  }
+  if (hecho) {
+    MediosDesembolso.olvidar(prestamoCodigo);
+    // Si ahora fue Yape/Plin/depósito, se ofrece subir la captura como evidencia
+    if (medio != 'EFECTIVO' && context.mounted) {
+      await mostrarDetalleDesembolso(
+          context, prestamoCodigo, InfoDesembolso(medio, banco, 0));
+    }
   }
   return hecho;
 }

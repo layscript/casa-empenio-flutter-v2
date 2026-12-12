@@ -1,4 +1,5 @@
 import 'package:casa_empenio_pe/presentation/app/utils/medio_desembolso.dart';
+import 'package:casa_empenio_pe/presentation/app/utils/desembolso_evidencia.dart' show subirCapturaDesembolso;
 import 'package:casa_empenio_pe/presentation/app/utils/sesion_segura.dart';
 import 'dart:convert';
 import 'dart:io';
@@ -242,7 +243,15 @@ class HttpLoansRepository implements LoansRepository {
         return Left(message);
       } else {
         creado = true;
+        final capturaPendiente = MedioDesembolso.capturaPath;
         MedioDesembolso.reiniciar();
+        // Captura de Yape/Plin/depósito: queda como evidencia del préstamo (si falla, el reporte muestra el aviso naranja)
+        if (capturaPendiente != null) {
+          final cod = int.tryParse('${json.decode(response.data!)['body']['codigo']}');
+          if (cod != null) {
+            await subirCapturaDesembolso(prestamoId: cod, userId: int.tryParse(usuarioId) ?? 0, path: capturaPendiente);
+          }
+        }
         // Crear historial
         await _customerRepository.createHistory(
           accion: 'CREAR',

@@ -1,7 +1,6 @@
 import 'package:casa_empenio_pe/domain/domain.dart';
 import 'package:casa_empenio_pe/presentation/app/assets/assets.dart';
-import 'package:casa_empenio_pe/presentation/app/utils/medio_desembolso.dart';
-import 'package:casa_empenio_pe/presentation/app/widgets/selector_medio_pago.dart';
+import 'package:casa_empenio_pe/presentation/app/utils/desembolso_evidencia.dart';
 import 'package:casa_empenio_pe/presentation/app/widgets/widgets.dart';
 import 'package:casa_empenio_pe/presentation/features/home/features/loans/feature/loans_step/bloc/loans_step_bloc.dart';
 import 'package:flutter/material.dart';
@@ -163,15 +162,7 @@ class LoansStepTwoView extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 15),
-        SelectorMedioPago(
-          pregunta: '¿Cómo le entregas el préstamo al cliente?',
-          ayudaEfectivo: 'Sale efectivo de la caja y se descuenta del cuadre.',
-          alCambiar: (medio, banco, completo) {
-            MedioDesembolso.medio = medio;
-            MedioDesembolso.banco = banco;
-            MedioDesembolso.completo = completo;
-          },
-        ),
+        const SelectorMedioConCaptura(),
         const SizedBox(height: 15),
         BlocBuilder<LoansStepBloc, LoansStepState>(
           builder: (context, state) {
