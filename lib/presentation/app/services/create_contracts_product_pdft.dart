@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import 'package:casa_empenio_pe/presentation/app/utils/monto_en_letras.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart';
 
@@ -148,7 +149,7 @@ abstract class CreateContractsProductPdf {
                     height: 15,
                   ),
                   Text(
-                    '- SEGUNDO: El precio pactado por la compra venta del vehículo del que se refiere la cláusula anterior es de S/. ${cliente['valor']} pagados al contado, el vendedor declara haber recibido el monto en soles a su entera satisfacción.',
+                    '- SEGUNDO: El precio pactado por la compra venta del vehículo del que se refiere la cláusula anterior es de S/. ${cliente['valor']}${(double.tryParse('${cliente['valor']}'.replaceAll(',', '')) ?? 0) > 0 ? ' (${montoEnLetras(double.parse('${cliente['valor']}'.replaceAll(',', ''))).replaceFirst('SON: ', '')})' : ''} pagados al contado, el vendedor declara haber recibido el monto en soles a su entera satisfacción.',
                     style: const TextStyle(fontSize: 10),
                   ),
                   SizedBox(

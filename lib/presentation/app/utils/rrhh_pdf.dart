@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import 'package:casa_empenio_pe/presentation/app/utils/monto_en_letras.dart';
 import 'package:intl/intl.dart';
 import 'package:pdf/pdf.dart' as p;
 import 'package:pdf/widgets.dart' as w;
@@ -265,7 +266,11 @@ Future<Uint8List> pdfBoleta(Map<String, dynamic> b, {String? nombre, String? dni
       w.Container(
         padding: const w.EdgeInsets.all(8),
         color: p.PdfColors.grey200,
-        child: fila('NETO A PAGAR', (b['neto'] as num?) ?? 0, negrita: true),
+        child: w.Column(crossAxisAlignment: w.CrossAxisAlignment.start, children: [
+          fila('NETO A PAGAR', (b['neto'] as num?) ?? 0, negrita: true),
+          w.SizedBox(height: 4),
+          w.Text(montoEnLetras((b['neto'] as num?) ?? 0), style: w.TextStyle(fontSize: 9, fontWeight: w.FontWeight.bold)),
+        ]),
       ),
       if (aportes.isNotEmpty) ...[
         w.SizedBox(height: 10),
@@ -298,7 +303,7 @@ Future<Uint8List> pdfRecibo(Map<String, dynamic> pago, Map<String, dynamic> t, {
       w.Text(_empresa, style: w.TextStyle(fontSize: 12, fontWeight: w.FontWeight.bold)),
       w.Text('RUC $_ruc', style: const w.TextStyle(fontSize: 9)),
       _titulo('RECIBO DE ENTREGA N° ${pago['id']}'),
-      _parrafo('Yo, ${_nombre(t)}, identificado(a) con DNI N° ${t['dni'] ?? ''}, declaro haber recibido de $_empresa la suma de ${_s(monto)} por concepto de ${tipos[pago['tipo']] ?? pago['tipo']}${pago['concepto'] != null ? ' (${pago['concepto']})' : ''}, en la fecha $fecha.'),
+      _parrafo('Yo, ${_nombre(t)}, identificado(a) con DNI N° ${t['dni'] ?? ''}, declaro haber recibido de $_empresa la suma de ${_s(monto)} (${montoEnLetras(monto).replaceFirst('SON: ', '')}) por concepto de ${tipos[pago['tipo']] ?? pago['tipo']}${pago['concepto'] != null ? ' (${pago['concepto']})' : ''}, en la fecha $fecha.'),
       if (pago['tipo'] == 'ADELANTO' || pago['tipo'] == 'PRESTAMO' || pago['tipo'] == 'QUINCENA')
         _parrafo('Autorizo que este monto sea descontado de mi remuneración o beneficios.'),
       w.SizedBox(height: 6),
