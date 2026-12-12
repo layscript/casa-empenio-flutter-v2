@@ -43,7 +43,8 @@ void main() {
   });
 
   test('El préstamo permite elegir efectivo/depósito al crear y corregirlo después', () {
-    expect(leer('lib/presentation/features/home/features/loans/feature/loans_step/views/loans_step_two_view.dart'), contains('SelectorMedioPago'));
+    expect(leer('lib/presentation/features/home/features/loans/feature/loans_step/views/loans_step_two_view.dart'), contains('SelectorMedioConCaptura'));
+    expect(leer('lib/presentation/app/utils/desembolso_evidencia.dart'), contains('SelectorMedioPago('));
     expect(leer('lib/data/remoto/http_loans_repository.dart'), contains('/prestamos/prestamos/medio-desembolso'));
     expect(leer('lib/presentation/features/home/features/loans/views/loan_client_view.dart'), contains('mostrarCambioMedioDesembolso'));
   });
