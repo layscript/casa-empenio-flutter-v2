@@ -588,7 +588,11 @@ class _ExpedientePageState extends State<ExpedientePage> {
         'tipo': tipo,
         'archivo': await MultipartFile.fromFile(path, filename: nombreArchivo),
       });
-      await _dio.post('/expediente/autorizaciones', data: form);
+      await _dio.post('/expediente/autorizaciones',
+          data: form,
+          options: Options(
+              sendTimeout: const Duration(minutes: 30),
+              receiveTimeout: const Duration(minutes: 30)));
     }, 'Autorización del titular guardada en el expediente');
     if (!mounted) return;
     final firma = await showDialog<bool>(
