@@ -102,4 +102,16 @@ void main() {
     expect(a.contains('Acordar pago en partes con el cliente'), isTrue);
     expect(a.contains('Liquidar y entregar el bien'), isTrue);
   });
+
+  test('Anular comprobantes (nota de crédito): en préstamos, ventas y en SUNAT, con mensajes claros', () {
+    final p = leer('lib/presentation/app/utils/pdf_preview_pages.dart');
+    final a = leer('lib/presentation/app/utils/anular_comprobante.dart');
+    final s = leer('lib/presentation/app/utils/sunat_view.dart');
+    expect(p.contains('confirmarYAnular('), isTrue);
+    expect(a.contains('/facturacion/facturacion/nota/empenio'), isTrue);
+    expect(a.contains('/facturacion/facturacion/nota/venta'), isTrue);
+    expect(a.contains('/sunat/anular-manual'), isTrue);
+    expect(s.contains('Anular con nota de crédito'), isTrue);
+    expect(s.contains('ANULADO'), isTrue);
+  });
 }

@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'package:casa_empenio_pe/domain/domain.dart';
 import 'package:casa_empenio_pe/presentation/app/services/create_contracts_product_pdft.dart';
+import 'package:casa_empenio_pe/presentation/app/utils/anular_comprobante.dart';
 import 'package:casa_empenio_pe/presentation/app/services/services.dart';
 import 'package:flutter/material.dart';
 import 'package:pdf/pdf.dart';
@@ -89,32 +90,18 @@ class PdfPreviewFacturaPage extends StatelessWidget {
     required this.notaCredito,
   }) : super(key: key);
 
-  createNotaCredito(BuildContext context) async {
-    //TODO:: Acá falta si o si hacer!!
-
-    final dynamic rr;
-    if (tipo == 'venta') {
-      final response = await context
-          .read<LoansRepository>()
-          .createSalesNote(id: id.toString());
-      //rr = await productosProvider.createNotaVenta(id.toString());
-    } else {
-      //rr = await buscarProvider.createNotaPrestamo(id.toString());
-      final response = await context
-          .read<LoansRepository>()
-          .createLoanNote(id: id.toString());
-    }
-
-    /* if (rr != null) {
-      final String url = rr['pdf'];
-      Navigator.of(context).push(
-        MaterialPageRoute(
-          builder: (context) => PdfPreviewNotaPage(
-            url: url.split('=')[1],
-          ),
-        ),
-      );
-    } */
+  /// Anula el comprobante con nota de crédito. Muestra el avance y el motivo real si falla; si sale bien abre la nota.
+  Future<void> createNotaCredito(BuildContext context) async {
+    final pdf = await confirmarYAnular(
+      context,
+      origen: tipo == 'venta' ? 'VENTA' : 'PRESTAMO',
+      id: id,
+      descripcion: 'este comprobante',
+    );
+    if (pdf == null || !context.mounted) return;
+    await Navigator.of(context).pushReplacement(
+      MaterialPageRoute(builder: (_) => PdfPreviewNotaPage(url: pdf)),
+    );
   }
 
   @override
@@ -144,32 +131,8 @@ class PdfPreviewFacturaPage extends StatelessWidget {
                       ),
                     )
                   : IconButton(
-                      onPressed: () {
-                        showDialog(
-                          context: context,
-                          builder: (context) => AlertDialog(
-                            title: const Text('Anular Comprobante'),
-                            content: const Text(
-                                '¿Esta seguro que desea anular el comprobante?'),
-                            actions: [
-                              TextButton(
-                                onPressed: () {
-                                  Navigator.pop(context);
-                                },
-                                child: const Text('Cancelar'),
-                              ),
-                              TextButton(
-                                onPressed: () {
-                                  Navigator.pop(context);
-                                  createNotaCredito(currentContext);
-                                  // Navigator.pop(context);
-                                },
-                                child: const Text('Aceptar'),
-                              ),
-                            ],
-                          ),
-                        );
-                      },
+                      tooltip: 'Anular comprobante (nota de crédito)',
+                      onPressed: () => createNotaCredito(currentContext),
                       icon: const Icon(
                         Icons.do_not_touch_rounded,
                         color: Colors.red,

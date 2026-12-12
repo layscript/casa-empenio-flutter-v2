@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:casa_empenio_pe/domain/domain.dart';
 import 'package:casa_empenio_pe/presentation/app/config/config.dart';
+import 'package:casa_empenio_pe/presentation/app/utils/anular_comprobante.dart';
 import 'package:dio/dio.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
@@ -376,6 +377,29 @@ class _EmitidosTabState extends State<_EmitidosTab>
                           IconButton(
                             icon: const Icon(Icons.picture_as_pdf, color: Colors.red),
                             onPressed: () => launchUrl(Uri.parse('$pdf'), mode: LaunchMode.externalApplication),
+                          ),
+                        // Anular (nota de crédito): toda boleta o factura emitida, de préstamo, venta o hecha a mano
+                        if ((x['tipo'] == 'BOLETA' || x['tipo'] == 'FACTURA') && x['anulado'] != true && x['origen'] != null && x['origenId'] != null)
+                          IconButton(
+                            tooltip: 'Anular con nota de crédito',
+                            icon: const Icon(Icons.do_not_touch_rounded, color: Colors.red),
+                            onPressed: () async {
+                              final nota = await confirmarYAnular(
+                                context,
+                                origen: '${x['origen']}',
+                                id: int.tryParse('${x['origenId']}') ?? 0,
+                                descripcion: 'la ${(x['tipo'] as String).toLowerCase()} ${x['numero']}',
+                              );
+                              if (nota != null) {
+                                await _cargar();
+                                launchUrl(Uri.parse(nota), mode: LaunchMode.externalApplication);
+                              }
+                            },
+                          )
+                        else if (x['anulado'] == true)
+                          const Padding(
+                            padding: EdgeInsets.only(left: 6),
+                            child: Text('ANULADO', style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold, fontSize: 11)),
                           ),
                       ]),
                     );

@@ -642,7 +642,7 @@ class HttpLoansRepository implements LoansRepository {
     try {
       // Las proformas se generan en nuestro propio servidor (carpeta /files);
       // el resto de comprobantes siguen descargandose del servicio de facturacion.
-      final esProformaLocal = url.startsWith('proforma-');
+      final esProformaLocal = url.startsWith('proforma-') || url.startsWith('sunat/');
       final dio = crearDio(BaseOptions(
         baseUrl: esProformaLocal ? '$endPointPrincipal/files/' : downloadFactura,
       ));
