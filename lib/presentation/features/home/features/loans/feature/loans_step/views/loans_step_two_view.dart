@@ -70,6 +70,7 @@ class LoansStepTwoView extends StatelessWidget {
                   ),
                 ),
                 labelText: 'Monto a prestar (requerido)',
+                esMonto: true,
                 keyboardType: TextInputType.number,
                 initialValue: localState.amount,
                 onChanged: (e) => loansStepBloc.add(ChangeAmount(value: e)),

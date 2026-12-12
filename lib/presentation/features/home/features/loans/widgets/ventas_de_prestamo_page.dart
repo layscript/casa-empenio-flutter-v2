@@ -1,3 +1,5 @@
+import 'package:casa_empenio_pe/presentation/app/utils/monto_utils.dart';
+import 'package:casa_empenio_pe/presentation/app/utils/monto_vista_previa.dart';
 import 'package:casa_empenio_pe/presentation/app/utils/sesion_segura.dart';
 import 'dart:typed_data';
 
@@ -238,6 +240,7 @@ class _VentasDePrestamoPageState extends State<VentasDePrestamoPage> {
                     controller: retC,
                     onChanged: (_) => setD(() {}),
                     keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                    inputFormatters: const [MontoFormatter()],
                     decoration: const InputDecoration(
                       labelText: 'Monto que la empresa retiene',
                       helperText: 'Cochera, cuidado, etc. (0 = devolver todo)',

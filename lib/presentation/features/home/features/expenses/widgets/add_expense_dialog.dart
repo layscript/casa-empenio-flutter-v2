@@ -39,6 +39,7 @@ class _AddExpenseDialogState extends State<AddExpenseDialog> {
             keyboardType: TextInputType.number,
             controller: montoCtrl,
             labelText: 'Monto',
+                esMonto: true,
             validator: (value) {
               if (value!.isEmpty) return invalidEmptyValue;
               final n = double.tryParse(value.replaceAll(',', '.'));

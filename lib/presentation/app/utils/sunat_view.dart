@@ -1,3 +1,6 @@
+import 'package:casa_empenio_pe/presentation/app/utils/monto_en_letras.dart';
+import 'package:casa_empenio_pe/presentation/app/utils/monto_utils.dart';
+import 'package:casa_empenio_pe/presentation/app/utils/monto_vista_previa.dart';
 import 'package:casa_empenio_pe/presentation/app/utils/sesion_segura.dart';
 import 'dart:convert';
 
@@ -561,7 +564,7 @@ class _RecibidoDialogState extends State<_RecibidoDialog> {
         'documentoProveedor': _doc.text,
         'proveedor': _prov.text,
         'descripcion': _desc.text,
-        'total': _total.text,
+        'total': (parseMonto(_total.text) ?? 0).toString(),
       });
       if (mounted) Navigator.pop(context, true);
     } catch (e) {
@@ -606,7 +609,8 @@ class _RecibidoDialogState extends State<_RecibidoDialog> {
           TextField(controller: _doc, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'RUC o DNI del proveedor')),
           TextField(controller: _prov, textCapitalization: TextCapitalization.characters, decoration: const InputDecoration(labelText: 'Proveedor / quien emite')),
           TextField(controller: _desc, decoration: const InputDecoration(labelText: 'Detalle (opcional)')),
-          TextField(controller: _total, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'Total S/')),
+          TextField(controller: _total, keyboardType: const TextInputType.numberWithOptions(decimal: true), inputFormatters: const [MontoFormatter()], decoration: const InputDecoration(labelText: 'Total S/')),
+          MontoVistaPrevia(controller: _total),
         ]),
       ),
       actions: [
@@ -795,7 +799,7 @@ class _EmitirTabState extends State<_EmitirTab> with AutomaticKeepAliveClientMix
   @override
   bool get wantKeepAlive => true;
 
-  double get _total => _items.fold(0.0, (s, i) => s + (double.tryParse(i.cant.text.replaceAll(',', '.')) ?? 0) * (double.tryParse(i.precio.text.replaceAll(',', '.')) ?? 0));
+  double get _total => _items.fold(0.0, (s, i) => s + (double.tryParse(i.cant.text.replaceAll(',', '.')) ?? 0) * (parseMonto(i.precio.text) ?? 0));
 
   Future<void> _buscarCliente() async {
     final d = _doc.text.trim();
@@ -842,7 +846,7 @@ class _EmitirTabState extends State<_EmitirTab> with AutomaticKeepAliveClientMix
             {
               'descripcion': i.desc.text,
               'cantidad': double.tryParse(i.cant.text.replaceAll(',', '.')) ?? 0,
-              'precioUnitario': i.precio.text,
+              'precioUnitario': (parseMonto(i.precio.text) ?? 0).toString(),
             }
         ],
       });
@@ -911,13 +915,15 @@ class _EmitirTabState extends State<_EmitirTab> with AutomaticKeepAliveClientMix
             const SizedBox(width: 6),
             Expanded(child: TextField(controller: _items[k].cant, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Cant.'), onChanged: (_) => setState(() {}))),
             const SizedBox(width: 6),
-            Expanded(flex: 2, child: TextField(controller: _items[k].precio, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'Precio S/'), onChanged: (_) => setState(() {}))),
+            Expanded(flex: 2, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [TextField(controller: _items[k].precio, keyboardType: const TextInputType.numberWithOptions(decimal: true), inputFormatters: const [MontoFormatter()], decoration: const InputDecoration(labelText: 'Precio S/'), onChanged: (_) => setState(() {})), MontoVistaPrevia(controller: _items[k].precio)])),
             if (_items.length > 1) IconButton(icon: const Icon(Icons.close), onPressed: () => setState(() => _items.removeAt(k))),
           ]),
         ),
       Align(alignment: Alignment.centerLeft, child: TextButton.icon(onPressed: () => setState(() => _items.add(_Concepto())), icon: const Icon(Icons.add), label: const Text('Agregar concepto'))),
       const Divider(),
       Text('Total: ${_soles(_total)}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+      // Así saldrá en la boleta: el monto en letras
+      if (_total > 0) Text(montoEnLetras(_total), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
       const SizedBox(height: 8),
       if (_error != null) Padding(padding: const EdgeInsets.only(bottom: 8), child: Text(_error!, style: const TextStyle(color: Colors.red))),
       if (_ultimo != null)

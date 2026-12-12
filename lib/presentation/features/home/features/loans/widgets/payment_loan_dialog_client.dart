@@ -559,6 +559,7 @@ class _PaymentLoanDialogClientState extends State<PaymentLoanDialogClient> {
                       AppTextFormField(
                         controller: montoCtrl,
                         labelText: 'Monto a pagar',
+                esMonto: true,
                         keyboardType: TextInputType.number,
                         preffix: const Text('S/.'),
                         onChanged: (value) {

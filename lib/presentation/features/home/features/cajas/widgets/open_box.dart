@@ -72,6 +72,7 @@ class _OpenBoxViewState extends State<OpenBoxView> {
             AppTextFormField(
               controller: montoCtrl,
               labelText: 'Monto con el que abres (S/.)',
+                esMonto: true,
               keyboardType: TextInputType.number,
               isValid: (value) {
                 setState(() {

@@ -73,6 +73,7 @@ class _IncreaseBoxViewState extends State<IncreaseBoxView> {
               AppTextFormField(
                 controller: montoCtrl,
                 labelText: 'Monto a aumentar (S/.)',
+                esMonto: true,
                 keyboardType: TextInputType.number,
                 isValid: (value) {
                   setState(() {

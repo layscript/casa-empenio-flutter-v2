@@ -155,6 +155,7 @@ class _AddAmountLoanDialogClientState extends State<AddAmountLoanDialogClient> {
                       AppTextFormField(
                         keyboardType: TextInputType.number,
                         labelText: 'Monto a agregar',
+                esMonto: true,
                         controller: montoCtrl,
                         validator: (value) {
                           if (value!.isEmpty) return 'Campo requerido';

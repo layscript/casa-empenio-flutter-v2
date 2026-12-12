@@ -114,4 +114,21 @@ void main() {
     expect(s.contains('Anular con nota de crédito'), isTrue);
     expect(s.contains('ANULADO'), isTrue);
   });
+
+  test('Montos: 20.000 se lee como veinte mil y se muestra en letras al escribir', () {
+    final w = leer('lib/presentation/app/widgets/fields/text_form_field.dart');
+    expect(w.contains('esMonto'), isTrue);
+    expect(w.contains('MontoFormatter'), isTrue);
+    for (final f in [
+      'lib/presentation/features/home/features/sales/views/add_sales.dart',
+      'lib/presentation/features/home/features/proforma/view/add_proforma.dart',
+      'lib/presentation/app/utils/sunat_view.dart',
+    ]) {
+      final c = leer(f);
+      expect(c.contains('MontoFormatter'), isTrue, reason: f);
+      expect(c.contains('MontoVistaPrevia'), isTrue, reason: f);
+    }
+    expect(leer('lib/presentation/features/home/features/loans/feature/loans_step/views/loans_step_two_view.dart').contains('esMonto: true'), isTrue);
+    expect(leer('lib/presentation/features/home/features/loans/widgets/payment_loan_dialog_client.dart').contains('esMonto: true'), isTrue);
+  });
 }

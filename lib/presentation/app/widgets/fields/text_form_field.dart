@@ -1,4 +1,5 @@
 import 'package:casa_empenio_pe/presentation/app/assets/assets.dart';
+import 'package:casa_empenio_pe/presentation/app/utils/monto_utils.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -24,6 +25,7 @@ class AppTextFormField extends StatefulWidget {
     this.suffixIcon,
     this.enabled = true,
     this.textDirection = TextDirection.ltr,
+    this.esMonto = false,
   }) : super(key: key);
   final void Function(String)? onChanged;
   final String labelText;
@@ -43,6 +45,9 @@ class AppTextFormField extends StatefulWidget {
   final bool? enabled;
   final TextDirection textDirection;
 
+  /// Campo de dinero: "20.000" se lee como 20000 y, mientras se escribe, se muestra cómo se registrará (en números y en letras).
+  final bool esMonto;
+
   @override
   State<AppTextFormField> createState() => _AppTextFormFieldState();
 }
@@ -50,15 +55,26 @@ class AppTextFormField extends StatefulWidget {
 class _AppTextFormFieldState extends State<AppTextFormField> {
   late FocusNode _focusNode;
   bool _hasError = false;
+  String _texto = '';
+
+  void _alCambiarControlador() {
+    if (!mounted) return;
+    final t = widget.controller?.text ?? '';
+    if (t != _texto) setState(() => _texto = t);
+  }
+
   @override
   void initState() {
     super.initState();
     _focusNode = FocusNode();
     _focusNode.addListener(focusListener);
+    _texto = widget.controller?.text ?? widget.initialValue ?? '';
+    if (widget.esMonto) widget.controller?.addListener(_alCambiarControlador);
   }
 
   @override
   void dispose() {
+    if (widget.esMonto) widget.controller?.removeListener(_alCambiarControlador);
     _focusNode
       ..removeListener(focusListener)
       ..dispose();
@@ -76,7 +92,13 @@ class _AppTextFormFieldState extends State<AppTextFormField> {
       enabled: widget.enabled,
       initialValue: widget.initialValue,
       controller: widget.controller,
-      onChanged: widget.onChanged,
+      onChanged: (v) {
+        if (widget.esMonto && widget.controller == null) setState(() => _texto = v);
+        widget.onChanged?.call(v);
+      },
+      inputFormatters: widget.esMonto
+          ? <TextInputFormatter>[...?widget.inputFormatters, const MontoFormatter()]
+          : widget.inputFormatters,
       focusNode: _focusNode,
       obscureText: widget.obscureText,
       maxLength: widget.maxLength,
@@ -106,6 +128,9 @@ class _AppTextFormFieldState extends State<AppTextFormField> {
               )
             : null,
         labelText: widget.labelText,
+        helperText: widget.esMonto ? vistaPreviaMonto(_texto) : null,
+        helperMaxLines: 3,
+        helperStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12),
         counterText: '',
         suffixIconConstraints: const BoxConstraints(
           maxWidth: _iconSize + 30,
@@ -143,7 +168,6 @@ class _AppTextFormFieldState extends State<AppTextFormField> {
       autocorrect: false,
       enableSuggestions: false,
       obscuringCharacter: '*',
-      inputFormatters: widget.inputFormatters,
       textCapitalization: widget.keyboardType == TextInputType.emailAddress
           ? TextCapitalization.none
           : TextCapitalization.sentences,

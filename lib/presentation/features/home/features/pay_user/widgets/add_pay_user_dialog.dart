@@ -32,6 +32,7 @@ class _AddPayUserDialogState extends State<AddPayUserDialog> {
             keyboardType: TextInputType.number,
             controller: montoCtrl,
             labelText: 'Monto',
+                esMonto: true,
             validator: (value) {
               return value!.isEmpty ? invalidEmptyValue : null;
             },

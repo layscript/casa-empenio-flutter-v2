@@ -1,3 +1,5 @@
+import 'package:casa_empenio_pe/presentation/app/utils/monto_utils.dart';
+import 'package:casa_empenio_pe/presentation/app/utils/monto_vista_previa.dart';
 import 'package:casa_empenio_pe/presentation/app/utils/sesion_segura.dart';
 import 'dart:convert';
 
@@ -210,12 +212,14 @@ class _RenewInterestDialogState extends State<RenewInterestDialog> {
           TextField(
             controller: _montoCtrl,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            inputFormatters: const [MontoFormatter()],
             decoration: const InputDecoration(
               labelText: 'Monto de intereses a cobrar (S/)',
               border: OutlineInputBorder(),
               isDense: true,
             ),
           ),
+          MontoVistaPrevia(controller: _montoCtrl),
           const SizedBox(height: 10),
           TextField(
             controller: _diasCtrl,

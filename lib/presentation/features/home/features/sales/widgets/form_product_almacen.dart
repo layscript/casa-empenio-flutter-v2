@@ -363,6 +363,7 @@ class _CreateProductAlmacenState extends State<CreateProductAlmacen> {
                     textDirection: TextDirection.ltr,
                     keyboardType: TextInputType.number,
                     labelText: 'Precio',
+                esMonto: true,
                     preffix: const Text('S/. '),
                     validator: (value) {
                       if (value!.isEmpty) return 'Campo requerido';

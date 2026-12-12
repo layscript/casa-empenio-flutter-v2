@@ -1,3 +1,5 @@
+import 'package:casa_empenio_pe/presentation/app/utils/monto_utils.dart';
+import 'package:casa_empenio_pe/presentation/app/utils/monto_vista_previa.dart';
 import 'package:casa_empenio_pe/domain/domain.dart';
 import 'package:casa_empenio_pe/presentation/app/assets/assets.dart';
 import 'package:casa_empenio_pe/presentation/app/config/config.dart';
@@ -73,12 +75,14 @@ class _AddFormSalesState extends State<AddFormSales> {
                 TextField(
                   controller: priceController,
                   keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                  inputFormatters: const [MontoFormatter()],
                   decoration: const InputDecoration(
                     labelText: 'Precio',
                     prefixText: 'S/. ',
                   ),
                   autofocus: true,
                 ),
+                MontoVistaPrevia(controller: priceController),
                 const SizedBox(height: 15),
                 
                 // Campo de observaciones para todos los productos
