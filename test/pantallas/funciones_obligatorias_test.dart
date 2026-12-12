@@ -92,4 +92,14 @@ void main() {
     expect(b.contains('MedioDesembolso.faltaCaptura'), isTrue);
     expect(p.contains('SelectorMedioConCaptura()'), isTrue);
   });
+
+  test('El pago permite pagos parciales y el acuerdo de pago en partes (monto, plazo y bien reservado)', () {
+    final d = leer('lib/presentation/features/home/features/loans/widgets/payment_loan_dialog_client.dart');
+    final a = leer('lib/presentation/app/utils/acuerdo_pago.dart');
+    expect(d.contains('AcuerdoPagoCard('), isTrue);
+    expect(d.contains('se considerará como un pago parcial'), isTrue);
+    expect(a.contains('/prestamos/prestamos/acuerdo-pago'), isTrue);
+    expect(a.contains('Acordar pago en partes con el cliente'), isTrue);
+    expect(a.contains('Liquidar y entregar el bien'), isTrue);
+  });
 }

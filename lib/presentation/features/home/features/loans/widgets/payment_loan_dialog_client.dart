@@ -5,6 +5,7 @@ import 'package:casa_empenio_pe/domain/loans/loans_repository.dart';
 
 import 'package:casa_empenio_pe/presentation/app/assets/assets.dart';
 import 'package:casa_empenio_pe/presentation/app/config/config.dart';
+import 'package:casa_empenio_pe/presentation/app/utils/acuerdo_pago.dart';
 import 'package:casa_empenio_pe/presentation/app/utils/custom_image_picker.dart';
 import 'package:casa_empenio_pe/presentation/app/utils/utils.dart';
 import 'package:casa_empenio_pe/presentation/app/widgets/widgets.dart';
@@ -659,6 +660,18 @@ class _PaymentLoanDialogClientState extends State<PaymentLoanDialogClient> {
                                 ),
                               )
                             : const SizedBox(),
+                      // Acuerdo de pago en partes (cliente vencido que paga en varias veces y se lleva el bien al completar)
+                      if (widget.nroPrestamo != null)
+                        AcuerdoPagoCard(
+                          prestamoId: widget.nroPrestamo!,
+                          userId: authBloc.user?.id ?? 1,
+                          montoEscrito: montoEscrito,
+                          onPagarFalta: (falta) => setState(() => montoCtrl.text = falta.toStringAsFixed(2)),
+                          onLiquidar: (falta) => setState(() {
+                            liquidar = true;
+                            montoCtrl.text = falta.toStringAsFixed(2);
+                          }),
+                        ),
                       if (espera != null && !liquidar) _avisoEspera(authBloc.user?.id.toString() ?? '1'),
                       if (!liquidar && !enRecuperacion && (loan?.estado == 'VIGENTE' || loan?.estado == 'VENCIDO') && interesPend > 0.005)
                         _moraCard(authBloc.user?.id.toString() ?? '1', interesPend, montoEscrito, montoRestante),
