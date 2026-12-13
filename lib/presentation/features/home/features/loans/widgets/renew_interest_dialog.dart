@@ -38,6 +38,8 @@ class _RenewInterestDialogState extends State<RenewInterestDialog> {
   bool _medioCompleto = true;
   bool _enviando = false;
   String? _error;
+  // Adelanto de intereses: fecha elegida a mano (si no, se calcula con los periodos pagados)
+  DateTime? _fechaElegida;
 
   double get _capital => double.tryParse(widget.prestamo.monto ?? '0') ?? 0;
   double get _interesPeriodo {
@@ -68,7 +70,45 @@ class _RenewInterestDialogState extends State<RenewInterestDialog> {
     return DateTime.tryParse(f)?.toLocal();
   }
 
+  /// Cuántos periodos de interés cubre lo que se escribe (6,000 con 3,000 por periodo = 2).
+  int get _periodos {
+    final m = parseMonto(_montoCtrl.text) ?? 0;
+    if (_interesPeriodo <= 0) return 1;
+    final n = ((m + 0.005) / _interesPeriodo).floor();
+    return n < 1 ? 1 : n;
+  }
+
+  /// Vencimiento fijo: el elegido a mano, o (si paga 2 o más periodos) el vencimiento actual + esos meses. Con 1 periodo no se fija.
+  DateTime? get _fijo {
+    if (_fechaElegida != null) return _fechaElegida;
+    final actual = _venceActual;
+    if (_periodos < 2 || actual == null) return null;
+    final mes = actual.month - 1 + _periodos;
+    final anio = actual.year + mes ~/ 12;
+    final m = mes % 12 + 1;
+    final ultimo = DateTime(anio, m + 1, 0).day;
+    return DateTime(anio, m, actual.day > ultimo ? ultimo : actual.day);
+  }
+
+  String _iso(DateTime d) =>
+      '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+
+  Future<void> _elegirFecha() async {
+    final hoy = DateTime.now();
+    final inicial = _fijo ?? _nuevoVence;
+    final f = await showDatePicker(
+      context: context,
+      initialDate: inicial.isAfter(hoy) ? inicial : hoy.add(const Duration(days: 1)),
+      firstDate: hoy.add(const Duration(days: 1)),
+      lastDate: hoy.add(const Duration(days: 365)),
+      helpText: 'Nuevo vencimiento',
+    );
+    if (f != null) setState(() => _fechaElegida = f);
+  }
+
   DateTime get _nuevoVence {
+    final fijo = _fijo;
+    if (fijo != null) return fijo;
     final dias = int.tryParse(_diasCtrl.text.trim()) ?? _plazo;
     final ahora = DateTime.now();
     final actual = _venceActual;
@@ -91,7 +131,7 @@ class _RenewInterestDialogState extends State<RenewInterestDialog> {
   }
 
   Future<void> _renovar() async {
-    final monto = double.tryParse(_montoCtrl.text.trim().replaceAll(',', '.'));
+    final monto = parseMonto(_montoCtrl.text);
     if (monto == null || monto + 0.005 < _interesPeriodo) {
       setState(() => _error =
           'Para renovar se cobra como mínimo el interés: S/ ${_interesPeriodo.toStringAsFixed(2)}');
@@ -126,6 +166,8 @@ class _RenewInterestDialogState extends State<RenewInterestDialog> {
         'banco': _banco,
         'monto': monto,
         'dias': dias,
+        if (_fijo != null) 'nuevoVencimiento': _iso(_fijo!),
+        if (_periodos >= 2) 'periodos': _periodos,
         'observaciones': _obsCtrl.text.trim(),
       });
       if (!mounted) return;
@@ -202,6 +244,7 @@ class _RenewInterestDialogState extends State<RenewInterestDialog> {
               'S/ ${_interesPeriodo.toStringAsFixed(2)}'),
           _fila('Vence ahora', _fecha(_venceActual)),
           _fila('Nuevo vencimiento', _fecha(_nuevoVence), fuerte: true),
+          if (_periodos >= 2) _fila('Periodos de interés que paga', '$_periodos'),
           const SizedBox(height: 4),
           const Text(
             'El contrato y el bien siguen igual; solo se corre la fecha. '
@@ -211,6 +254,7 @@ class _RenewInterestDialogState extends State<RenewInterestDialog> {
           const SizedBox(height: 12),
           TextField(
             controller: _montoCtrl,
+            onChanged: (_) => setState(() {}),
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             inputFormatters: const [MontoFormatter()],
             decoration: const InputDecoration(
@@ -220,6 +264,29 @@ class _RenewInterestDialogState extends State<RenewInterestDialog> {
             ),
           ),
           MontoVistaPrevia(controller: _montoCtrl),
+          if (_periodos >= 2 || _fechaElegida != null) ...[
+            const SizedBox(height: 6),
+            Container(
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: Colors.amber.shade50,
+                border: Border.all(color: Colors.amber.shade700),
+                borderRadius: BorderRadius.circular(6),
+              ),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(
+                  'ADELANTO DE INTERESES: paga $_periodos periodos de S/ ${_interesPeriodo.toStringAsFixed(2)}. '
+                  'El préstamo vence el ${_fecha(_nuevoVence)}.',
+                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                ),
+                TextButton.icon(
+                  onPressed: _elegirFecha,
+                  icon: const Icon(Icons.edit_calendar, size: 18),
+                  label: const Text('Cambiar fecha de vencimiento'),
+                ),
+              ]),
+            ),
+          ],
           const SizedBox(height: 10),
           TextField(
             controller: _diasCtrl,

@@ -137,4 +137,13 @@ void main() {
     expect(c.contains('_confirmarYEmitir'), isTrue);
     expect(c.contains('Una vez emitido ya no se puede editar'), isTrue);
   });
+
+  test('Adelanto de intereses y depósito de caja a banco', () {
+    final r = leer('lib/presentation/features/home/features/loans/widgets/renew_interest_dialog.dart');
+    expect(r.contains('nuevoVencimiento'), isTrue);
+    expect(r.contains('ADELANTO DE INTERESES'), isTrue);
+    final c = leer('lib/presentation/features/home/features/cajas/views/open_caja_view.dart');
+    expect(c.contains('mostrarDepositoBanco'), isTrue);
+    expect(leer('lib/presentation/app/utils/deposito_caja.dart').contains('/finanza/caja/depositar-banco'), isTrue);
+  });
 }

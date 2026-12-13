@@ -1,4 +1,5 @@
 import 'package:casa_empenio_pe/presentation/app/assets/assets.dart';
+import 'package:casa_empenio_pe/presentation/app/utils/deposito_caja.dart';
 import 'package:casa_empenio_pe/presentation/app/utils/utils.dart';
 import 'package:casa_empenio_pe/presentation/app/widgets/widgets.dart';
 import 'package:casa_empenio_pe/presentation/features/home/features/cajas/views/movements_view.dart';
@@ -239,6 +240,26 @@ class _OpenCajaViewState extends State<OpenCajaView> {
                                 child: const Text(
                                   '➕ Aumentar Monto (meter más dinero a la caja)',
                                   textAlign: TextAlign.center,
+                                ),
+                              ),
+                              const SizedBox(height: 15),
+                              ElevatedButton(
+                                style: const ButtonStyle(
+                                  backgroundColor: MaterialStatePropertyAll(Colors.blue),
+                                ),
+                                onPressed: () async {
+                                  final ok = await mostrarDepositoBanco(context);
+                                  if (ok == true && mounted) {
+                                    context.read<CajasBloc>().add(GetCajasOfTheDay());
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      const SnackBar(content: Text('Depósito registrado: salió del efectivo de la caja')),
+                                    );
+                                  }
+                                },
+                                child: const Text(
+                                  '🏦 Depositar efectivo al banco (sacar de la caja)',
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(color: Colors.white),
                                 ),
                               ),
                               const SizedBox(height: 15),
