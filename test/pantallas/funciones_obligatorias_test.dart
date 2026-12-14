@@ -152,4 +152,11 @@ void main() {
     expect(p.contains('Pagar solo interés (adelantado)'), isTrue);
     expect(p.contains('RenewInterestDialog(prestamo: loan, montoInicial: montoEscrito)'), isTrue);
   });
+
+  test('Adelanto de intereses: perdonar la mora pendiente en el mismo paso, y deshacer si falla', () {
+    final r = leer('lib/presentation/features/home/features/loans/widgets/renew_interest_dialog.dart');
+    expect(r.contains('Perdonar la mora pendiente'), isTrue);
+    expect(r.contains('/prestamos/prestamos/perdonar-mora'), isTrue);
+    expect(r.contains('/prestamos/prestamos/revertir-perdon-mora'), isTrue);
+  });
 }

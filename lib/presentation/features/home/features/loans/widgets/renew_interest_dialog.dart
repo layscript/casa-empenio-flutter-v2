@@ -43,6 +43,10 @@ class _RenewInterestDialogState extends State<RenewInterestDialog> {
   String? _error;
   // Adelanto de intereses: fecha elegida a mano (si no, se calcula con los periodos pagados)
   DateTime? _fechaElegida;
+  // Mora pendiente (interés que el sistema suma por los días vencidos, por encima del interés del periodo)
+  double _moraPendiente = 0;
+  bool _perdonarMora = false;
+  bool _perdonoYa = false;
 
   double get _capital => double.tryParse(widget.prestamo.monto ?? '0') ?? 0;
   double get _interesPeriodo {
@@ -58,6 +62,24 @@ class _RenewInterestDialogState extends State<RenewInterestDialog> {
     _montoCtrl = TextEditingController(
         text: (widget.montoInicial != null && widget.montoInicial! > 0 ? widget.montoInicial! : _interesPeriodo).toStringAsFixed(2));
     _diasCtrl = TextEditingController(text: _plazo.toString());
+    _cargarMora();
+  }
+
+  Future<void> _cargarMora() async {
+    try {
+      final r = await _dio.get<dynamic>('/prestamos/prestamos/perdon-mora/${widget.prestamo.codigo}');
+      dynamic d = r.data;
+      if (d is String) d = jsonDecode(d);
+      final b = d is Map ? d['body'] : null;
+      final pend = ((b is Map ? b['interesPendiente'] : null) as num?)?.toDouble() ?? 0;
+      final mora = pend - _interesPeriodo;
+      if (mounted) {
+        setState(() {
+          _moraPendiente = mora > 0.005 ? (mora * 100).round() / 100 : 0;
+          _perdonarMora = _moraPendiente > 0;
+        });
+      }
+    } catch (_) {}
   }
 
   @override
@@ -162,6 +184,15 @@ class _RenewInterestDialogState extends State<RenewInterestDialog> {
       if (cajaId == null) {
         throw Exception('Abra la caja de hoy antes de renovar');
       }
+      if (_perdonarMora && _moraPendiente > 0.005) {
+        await _dio.post<dynamic>('/prestamos/prestamos/perdonar-mora', data: {
+          'prestamoId': widget.prestamo.codigo,
+          'usuarioId': user?.id,
+          'monto': _moraPendiente,
+          'motivo': 'Mora perdonada al renovar pagando intereses por adelantado',
+        });
+        _perdonoYa = true;
+      }
       await _dio.post<dynamic>('/prestamos/pagos/renovar-intereses', data: {
         'prestamoId': widget.prestamo.codigo,
         'usuarioId': user?.id,
@@ -193,6 +224,13 @@ class _RenewInterestDialogState extends State<RenewInterestDialog> {
       );
       if (mounted) Navigator.pop(context, true);
     } catch (e) {
+      // Si se perdonó la mora y la renovación no se pudo hacer, se deshace el perdón para no dejar nada a medias
+      if (_perdonoYa) {
+        try {
+          await _dio.post<dynamic>('/prestamos/prestamos/revertir-perdon-mora', data: {'prestamoId': widget.prestamo.codigo, 'usuarioId': context.read<Preferences>().token?.id});
+          _perdonoYa = false;
+        } catch (_) {}
+      }
       var msg = e.toString().replaceFirst('Exception: ', '');
       if (e is DioException) {
         final d = e.response?.data;
@@ -268,6 +306,29 @@ class _RenewInterestDialogState extends State<RenewInterestDialog> {
             ),
           ),
           MontoVistaPrevia(controller: _montoCtrl),
+          if (_moraPendiente > 0.005)
+            Container(
+              margin: const EdgeInsets.only(top: 6),
+              decoration: BoxDecoration(
+                color: _perdonarMora ? Colors.green.shade50 : Colors.red.shade50,
+                borderRadius: BorderRadius.circular(6),
+                border: Border.all(color: _perdonarMora ? Colors.green : Colors.red),
+              ),
+              child: CheckboxListTile(
+                dense: true,
+                contentPadding: const EdgeInsets.symmetric(horizontal: 8),
+                controlAffinity: ListTileControlAffinity.leading,
+                value: _perdonarMora,
+                onChanged: _enviando ? null : (v) => setState(() => _perdonarMora = v ?? false),
+                title: Text('Perdonar la mora pendiente: S/ ${_moraPendiente.toStringAsFixed(2)}', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                subtitle: Text(
+                  _perdonarMora
+                      ? 'Se perdona primero (queda en Auditoría) y luego se renueva: la deuda queda en capital más el interés del próximo periodo.'
+                      : 'Sin perdonar, esa mora sigue pendiente y seguirá en la deuda del cliente.',
+                  style: const TextStyle(fontSize: 11),
+                ),
+              ),
+            ),
           if (_periodos >= 2 || _fechaElegida != null) ...[
             const SizedBox(height: 6),
             Container(
