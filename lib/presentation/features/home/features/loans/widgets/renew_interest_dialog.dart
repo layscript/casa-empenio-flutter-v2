@@ -14,9 +14,12 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 /// El contrato, el número y el bien en garantía no cambian; el capital sigue
 /// igual hasta liquidar; solo se corre la fecha de vencimiento.
 class RenewInterestDialog extends StatefulWidget {
-  const RenewInterestDialog({super.key, required this.prestamo});
+  const RenewInterestDialog({super.key, required this.prestamo, this.montoInicial});
 
   final LoansEntity prestamo;
+
+  /// Monto que ya se había escrito en Registrar Pago (ej. 6,000 = 2 meses de interés)
+  final double? montoInicial;
 
   @override
   State<RenewInterestDialog> createState() => _RenewInterestDialogState();
@@ -52,7 +55,8 @@ class _RenewInterestDialogState extends State<RenewInterestDialog> {
   @override
   void initState() {
     super.initState();
-    _montoCtrl = TextEditingController(text: _interesPeriodo.toStringAsFixed(2));
+    _montoCtrl = TextEditingController(
+        text: (widget.montoInicial != null && widget.montoInicial! > 0 ? widget.montoInicial! : _interesPeriodo).toStringAsFixed(2));
     _diasCtrl = TextEditingController(text: _plazo.toString());
   }
 

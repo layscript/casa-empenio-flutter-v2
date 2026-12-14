@@ -1,3 +1,4 @@
+import 'package:casa_empenio_pe/presentation/features/home/features/loans/widgets/renew_interest_dialog.dart';
 import 'dart:io';
 
 import 'package:casa_empenio_pe/data/remoto/http_loans_repository.dart' show ultimoErrorPago, ultimaRenovacionCodigo, ultimaRenovacionEnEspera;
@@ -676,6 +677,37 @@ class _PaymentLoanDialogClientState extends State<PaymentLoanDialogClient> {
                       if (espera != null && !liquidar) _avisoEspera(authBloc.user?.id.toString() ?? '1'),
                       if (!liquidar && !enRecuperacion && (loan?.estado == 'VIGENTE' || loan?.estado == 'VENCIDO') && interesPend > 0.005)
                         _moraCard(authBloc.user?.id.toString() ?? '1', interesPend, montoEscrito, montoRestante),
+                      if (loan != null && !liquidar && !enRecuperacion && (loan.estado == 'VIGENTE' || loan.estado == 'VENCIDO') &&
+                          (capitalTotal * (loan.interes ?? 0) / 100) > 0.005 &&
+                          montoEscrito + 0.005 >= (capitalTotal * (loan.interes ?? 0) / 100) &&
+                          montoEscrito + 0.005 < capitalPendiente) ...[
+                        Container(
+                          width: double.infinity,
+                          margin: const EdgeInsets.symmetric(vertical: 6),
+                          padding: const EdgeInsets.all(8),
+                          decoration: BoxDecoration(color: Colors.amber.shade50, borderRadius: BorderRadius.circular(8), border: Border.all(color: Colors.amber.shade700)),
+                          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                            Text(
+                              'Si el cliente paga SOLO INTERÉS (${(montoEscrito / (capitalTotal * (loan.interes ?? 0) / 100) + 0.0001).floor()} periodo(s) de S/ ${(capitalTotal * (loan.interes ?? 0) / 100).toStringAsFixed(2)}), '
+                              'el préstamo sigue igual con el mismo capital y se corre la fecha de vencimiento.',
+                              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                            ),
+                            TextButton.icon(
+                              style: TextButton.styleFrom(padding: EdgeInsets.zero, minimumSize: const Size(0, 30)),
+                              icon: const Icon(Icons.event_available, size: 18),
+                              label: const Text('Pagar solo interés (adelantado)…', style: TextStyle(fontSize: 13)),
+                              onPressed: () async {
+                                final ok = await showDialog<bool>(
+                                  barrierDismissible: false,
+                                  context: context,
+                                  builder: (_) => RenewInterestDialog(prestamo: loan, montoInicial: montoEscrito),
+                                );
+                                if (ok == true && context.mounted) Navigator.pop(context, true);
+                              },
+                            ),
+                          ]),
+                        ),
+                      ],
                       if (puedeRenovar) ...[
                         SwitchListTile(
                           contentPadding: EdgeInsets.zero,

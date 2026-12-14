@@ -146,4 +146,10 @@ void main() {
     expect(c.contains('mostrarDepositoBanco'), isTrue);
     expect(leer('lib/presentation/app/utils/deposito_caja.dart').contains('/finanza/caja/depositar-banco'), isTrue);
   });
+
+  test('Registrar Pago ofrece pagar solo interés adelantado', () {
+    final p = leer('lib/presentation/features/home/features/loans/widgets/payment_loan_dialog_client.dart');
+    expect(p.contains('Pagar solo interés (adelantado)'), isTrue);
+    expect(p.contains('RenewInterestDialog(prestamo: loan, montoInicial: montoEscrito)'), isTrue);
+  });
 }
