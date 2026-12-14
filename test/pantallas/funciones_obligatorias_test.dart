@@ -159,4 +159,11 @@ void main() {
     expect(r.contains('/prestamos/prestamos/perdonar-mora'), isTrue);
     expect(r.contains('/prestamos/prestamos/revertir-perdon-mora'), isTrue);
   });
+
+  test('Adelanto de intereses: exige foto del voucher y la guarda en el pago', () {
+    final r = leer('lib/presentation/features/home/features/loans/widgets/renew_interest_dialog.dart');
+    expect(r.contains('CustomImagePicker'), isTrue);
+    expect(r.contains('Falta la foto o captura del voucher'), isTrue);
+    expect(r.contains("'url': urls.first"), isTrue);
+  });
 }

@@ -1,3 +1,5 @@
+import 'package:casa_empenio_pe/presentation/app/utils/custom_image_picker.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:casa_empenio_pe/presentation/app/utils/monto_utils.dart';
 import 'package:casa_empenio_pe/presentation/app/utils/monto_vista_previa.dart';
 import 'package:casa_empenio_pe/presentation/app/utils/sesion_segura.dart';
@@ -47,6 +49,8 @@ class _RenewInterestDialogState extends State<RenewInterestDialog> {
   double _moraPendiente = 0;
   bool _perdonarMora = false;
   bool _perdonoYa = false;
+  // Voucher / capturas del pago (obligatorias, igual que en Registrar Pago)
+  List<XFile> _fotos = [];
 
   double get _capital => double.tryParse(widget.prestamo.monto ?? '0') ?? 0;
   double get _interesPeriodo {
@@ -163,6 +167,10 @@ class _RenewInterestDialogState extends State<RenewInterestDialog> {
           'Para renovar se cobra como mínimo el interés: S/ ${_interesPeriodo.toStringAsFixed(2)}');
       return;
     }
+    if (_fotos.isEmpty) {
+      setState(() => _error = 'Falta la foto o captura del voucher del pago');
+      return;
+    }
     if (!_medioCompleto) {
       setState(() => _error = 'Elija el banco del depósito');
       return;
@@ -184,6 +192,17 @@ class _RenewInterestDialogState extends State<RenewInterestDialog> {
       if (cajaId == null) {
         throw Exception('Abra la caja de hoy antes de renovar');
       }
+      // Primero se suben las capturas: si alguna falla, no se registra nada
+      final repo = context.read<LoansRepository>();
+      final urls = <String>[];
+      for (final f in _fotos) {
+        final r = await repo.createImagePagos(path: f.path);
+        final u = r.fold((err) => '', (ok) => ok);
+        if (u.isNotEmpty) urls.add(u);
+      }
+      if (urls.length < _fotos.length) {
+        throw Exception('No se pudieron subir las capturas del voucher. Revisa la conexión y vuelve a intentar (no se registró nada).');
+      }
       if (_perdonarMora && _moraPendiente > 0.005) {
         await _dio.post<dynamic>('/prestamos/prestamos/perdonar-mora', data: {
           'prestamoId': widget.prestamo.codigo,
@@ -203,6 +222,8 @@ class _RenewInterestDialogState extends State<RenewInterestDialog> {
         'dias': dias,
         if (_fijo != null) 'nuevoVencimiento': _iso(_fijo!),
         if (_periodos >= 2) 'periodos': _periodos,
+        'url': urls.first,
+        if (urls.length > 1) 'urls': urls,
         'observaciones': _obsCtrl.text.trim(),
       });
       if (!mounted) return;
@@ -373,6 +394,16 @@ class _RenewInterestDialogState extends State<RenewInterestDialog> {
               _banco = b;
               _medioCompleto = ok;
             },
+          ),
+          const SizedBox(height: 10),
+          const Text('Foto o captura del voucher (obligatoria)', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+          const SizedBox(height: 6),
+          CustomImagePicker(
+            onImagesSelected: (fotos) {
+              if (fotos != null) setState(() => _fotos = List<XFile>.from(fotos));
+            },
+            initialSelectedPhotos: _fotos,
+            limit: 5,
           ),
           const SizedBox(height: 10),
           TextField(
