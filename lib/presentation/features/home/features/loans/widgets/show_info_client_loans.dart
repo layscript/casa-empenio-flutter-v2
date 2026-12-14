@@ -244,6 +244,31 @@ class _ShowInfoClientLoansState extends State<ShowInfoClientLoans> {
                           ),
                         ],
                       ),
+
+                      if (loan != null && (loan!.pagos ?? const []).isNotEmpty) ...[
+                        const SizedBox(height: 10),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            const Text('Pagos recibidos: ', style: TextStyle(color: Colors.green)),
+                            Text(
+                              '- S/. ${oCcy.format((loan!.pagos ?? const []).fold<double>(0, (a, b) => a + (double.tryParse(b.monto ?? '0') ?? 0)))}',
+                              style: const TextStyle(color: Colors.green),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 10),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            const Text('SALDO PENDIENTE: ', style: TextStyle(fontWeight: FontWeight.bold)),
+                            Text(
+                              'S/. ${oCcy.format((double.tryParse(loan!.ganancia ?? '0') ?? 0) + (double.tryParse(loan!.monto ?? '0') ?? 0) - (loan!.pagos ?? const []).fold<double>(0, (a, b) => a + (double.tryParse(b.monto ?? '0') ?? 0)))}',
+                              style: const TextStyle(fontWeight: FontWeight.bold),
+                            ),
+                          ],
+                        ),
+                      ],
                       const SizedBox(height: 10),
                       Text(
                         'Aumentos (${loan?.aumentos?.length ?? '0'})',

@@ -233,6 +233,31 @@ class _ShowDetailsReportLoansState extends State<ShowDetailsReportLoans> {
                               'S/.${oCcy.format(double.parse(prestamo.ganancia ?? '0.00') + double.parse(prestamo.monto ?? '0.00'))}')
                         ],
                       ),
+
+                      if ((prestamo.pagos ?? const []).isNotEmpty) ...[
+                        const SizedBox(height: 10),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            const Text('Pagos recibidos: ', style: TextStyle(color: Colors.green)),
+                            Text(
+                              '- S/. ${oCcy.format((prestamo.pagos ?? const []).fold<double>(0, (a, b) => a + (double.tryParse(b.monto ?? '0') ?? 0)))}',
+                              style: const TextStyle(color: Colors.green),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 10),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            const Text('SALDO PENDIENTE: ', style: TextStyle(fontWeight: FontWeight.bold)),
+                            Text(
+                              'S/. ${oCcy.format((double.tryParse(prestamo.ganancia ?? '0') ?? 0) + (double.tryParse(prestamo.monto ?? '0') ?? 0) - (prestamo.pagos ?? const []).fold<double>(0, (a, b) => a + (double.tryParse(b.monto ?? '0') ?? 0)))}',
+                              style: const TextStyle(fontWeight: FontWeight.bold),
+                            ),
+                          ],
+                        ),
+                      ],
                       const SizedBox(
                         height: 20,
                       ),

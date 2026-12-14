@@ -166,4 +166,15 @@ void main() {
     expect(r.contains('Falta la foto o captura del voucher'), isTrue);
     expect(r.contains("'url': urls.first"), isTrue);
   });
+
+  test('Contrato: muestra pagos recibidos y saldo pendiente además del total', () {
+    for (final f in [
+      'lib/presentation/features/home/features/loans/widgets/show_info_client_loans.dart',
+      'lib/presentation/features/home/features/reports/widgets/show_details_report_loans.dart',
+    ]) {
+      final c = leer(f);
+      expect(c.contains('SALDO PENDIENTE'), isTrue, reason: f);
+      expect(c.contains('Total a Pagar'), isTrue, reason: f);
+    }
+  });
 }
