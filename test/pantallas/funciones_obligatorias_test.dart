@@ -177,4 +177,9 @@ void main() {
       expect(c.contains('Total a Pagar'), isTrue, reason: f);
     }
   });
+
+  test('Contrato con adelanto: avisa que está al día y cuándo se paga el saldo', () {
+    expect(leer('lib/presentation/features/home/features/loans/widgets/show_info_client_loans.dart').contains('AL DÍA: hoy no tiene nada vencido'), isTrue);
+    expect(leer('lib/presentation/features/home/features/reports/widgets/show_details_report_loans.dart').contains('AL DÍA: hoy no tiene nada vencido'), isTrue);
+  });
 }

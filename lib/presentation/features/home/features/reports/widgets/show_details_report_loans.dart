@@ -258,6 +258,19 @@ class _ShowDetailsReportLoansState extends State<ShowDetailsReportLoans> {
                           ],
                         ),
                       ],
+
+                      if ((prestamo.pagos ?? const []).isNotEmpty && prestamo.estado == 'VIGENTE' && DateTime.tryParse(prestamo.fechaPago ?? '') != null && DateTime.parse(prestamo.fechaPago!).toLocal().isAfter(DateTime.now())) ...[
+                        const SizedBox(height: 8),
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.all(8),
+                          decoration: BoxDecoration(color: Colors.green.shade50, border: Border.all(color: Colors.green), borderRadius: BorderRadius.circular(6)),
+                          child: Text(
+                            'AL DÍA: hoy no tiene nada vencido. Ese saldo recién se paga el ${DateFormat('dd/MM/yyyy').format(DateTime.parse(prestamo.fechaPago!).toLocal())} (capital más el interés de ese periodo).',
+                            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                          ),
+                        ),
+                      ],
                       const SizedBox(
                         height: 20,
                       ),
