@@ -182,4 +182,9 @@ void main() {
     expect(leer('lib/presentation/features/home/features/loans/widgets/show_info_client_loans.dart').contains('AL DÍA: hoy no tiene nada vencido'), isTrue);
     expect(leer('lib/presentation/features/home/features/reports/widgets/show_details_report_loans.dart').contains('AL DÍA: hoy no tiene nada vencido'), isTrue);
   });
+
+  test('Admin puede corregir el vencimiento de un contrato', () {
+    expect(leer('lib/presentation/features/home/features/loans/widgets/show_info_client_loans.dart').contains('Corregir fecha de vencimiento (admin)'), isTrue);
+    expect(leer('lib/presentation/app/utils/corregir_vencimiento.dart').contains('/prestamos/prestamos/corregir-vencimiento'), isTrue);
+  });
 }

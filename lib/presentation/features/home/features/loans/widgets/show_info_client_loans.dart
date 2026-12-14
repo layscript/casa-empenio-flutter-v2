@@ -1,6 +1,7 @@
 import 'package:casa_empenio_pe/domain/domain.dart';
 import 'package:casa_empenio_pe/presentation/app/assets/assets.dart';
 import 'package:casa_empenio_pe/presentation/app/config/config.dart';
+import 'package:casa_empenio_pe/presentation/app/utils/corregir_vencimiento.dart';
 import 'package:casa_empenio_pe/presentation/app/utils/utils.dart';
 import 'package:casa_empenio_pe/presentation/features/home/features/loans/blocs/loans_bloc/loans_bloc.dart';
 import 'package:flutter/material.dart';
@@ -884,6 +885,26 @@ class _ShowInfoClientLoansState extends State<ShowInfoClientLoans> {
               icon: const Icon(Icons.inventory_2_outlined),
               label: const Text('Entrega / recepción del bien'),
               onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => MovimientosBienPage(codigo: widget.nroPrestamo!))),
+            ),
+          ),
+        if (widget.nroPrestamo != null && context.read<Preferences>().token?.isAdmin == true)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              icon: const Icon(Icons.edit_calendar),
+              label: const Text('Corregir fecha de vencimiento (admin)'),
+              onPressed: () async {
+                final det = context.read<LoansBloc>().state.loanDetails;
+                final ok = await corregirVencimiento(
+                  context,
+                  prestamoId: widget.nroPrestamo!,
+                  vencimientoActual: DateTime.tryParse(det?.fechaPago ?? '')?.toLocal(),
+                );
+                if (ok == true && context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Vencimiento corregido. Vuelve a abrir el contrato para verlo.')));
+                  Navigator.pop(context);
+                }
+              },
             ),
           ),
         Row(
