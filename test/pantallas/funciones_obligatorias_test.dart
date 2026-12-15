@@ -90,7 +90,7 @@ void main() {
     expect(e.contains('/prestamos/prestamos/evidencia-desembolso'), isTrue);
     expect(e.contains('/prestamos/prestamos/medios-desembolso'), isTrue);
     expect(b.contains('MedioDesembolso.faltaCaptura'), isTrue);
-    expect(p.contains('SelectorMedioConCaptura()'), isTrue);
+    expect(p.contains('SelectorMedioConCaptura('), isTrue);
   });
 
   test('El pago permite pagos parciales y el acuerdo de pago en partes (monto, plazo y bien reservado)', () {
