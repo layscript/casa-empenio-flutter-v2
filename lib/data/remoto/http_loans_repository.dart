@@ -226,8 +226,9 @@ class HttpLoansRepository implements LoansRepository {
       'isRenewed': renew,
       'cajaId': cajaId,
       'sucursalId': sucursalId,
-      if (!renew) 'medioPago': MedioDesembolso.medio,
-      if (!renew && MedioDesembolso.banco != null) 'banco': MedioDesembolso.banco,
+      if (!renew && MedioDesembolso.partes != null) 'desembolsos': MedioDesembolso.partes!.map((p) => p.toJson()).toList(),
+      if (!renew) 'medioPago': MedioDesembolso.partes != null ? 'EFECTIVO' : MedioDesembolso.medio,
+      if (!renew && MedioDesembolso.partes == null && MedioDesembolso.banco != null) 'banco': MedioDesembolso.banco,
     };
     // Renovación inteligente: el servidor enlaza este préstamo con el anterior
     if (renew && parentLoanId != null && parentLoanId > 0) {
@@ -244,12 +245,22 @@ class HttpLoansRepository implements LoansRepository {
       } else {
         creado = true;
         final capturaPendiente = MedioDesembolso.capturaPath;
+        final capturasPartes = (MedioDesembolso.partes ?? const <ParteEntrega>[]).map((p) => p.capturaPath).whereType<String>().toList();
         MedioDesembolso.reiniciar();
         // Captura de Yape/Plin/depósito: queda como evidencia del préstamo (si falla, el reporte muestra el aviso naranja)
         if (capturaPendiente != null) {
           final cod = int.tryParse('${json.decode(response.data!)['body']['codigo']}');
           if (cod != null) {
             await subirCapturaDesembolso(prestamoId: cod, userId: int.tryParse(usuarioId) ?? 0, path: capturaPendiente);
+          }
+        }
+        // Entrega en partes: la captura de cada parte (Yape/Plin/depósito)
+        if (capturasPartes.isNotEmpty) {
+          final cod = int.tryParse('${json.decode(response.data!)['body']['codigo']}');
+          if (cod != null) {
+            for (final c in capturasPartes) {
+              await subirCapturaDesembolso(prestamoId: cod, userId: int.tryParse(usuarioId) ?? 0, path: c);
+            }
           }
         }
         // Crear historial
@@ -533,10 +544,10 @@ class HttpLoansRepository implements LoansRepository {
   }
 
   @override
-  Future<bool> cambiarMedioDesembolso({required int prestamoId, required String userId, required String medioPago, String? banco}) async {
+  Future<bool> cambiarMedioDesembolso({required int prestamoId, required String userId, String medioPago = 'EFECTIVO', String? banco, List<Map<String, dynamic>>? partes}) async {
     ultimoErrorPago = null;
     try {
-      await _dio.post<String>('/prestamos/prestamos/medio-desembolso', data: {'prestamoId': prestamoId, 'usuarioId': int.parse(userId), 'medioPago': medioPago, if (banco != null) 'banco': banco});
+      await _dio.post<String>('/prestamos/prestamos/medio-desembolso', data: {'prestamoId': prestamoId, 'usuarioId': int.parse(userId), 'medioPago': medioPago, if (banco != null) 'banco': banco, if (partes != null) 'partes': partes});
       return true;
     } catch (e) {
       ultimoErrorPago = _motivoDelServidor(e);

@@ -1,3 +1,4 @@
+import 'package:casa_empenio_pe/presentation/app/utils/monto_utils.dart';
 import 'package:casa_empenio_pe/domain/domain.dart';
 import 'package:casa_empenio_pe/presentation/app/assets/assets.dart';
 import 'package:casa_empenio_pe/presentation/app/utils/desembolso_evidencia.dart';
@@ -163,7 +164,7 @@ class LoansStepTwoView extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 15),
-        const SelectorMedioConCaptura(),
+        SelectorMedioConCaptura(montoTotal: () => parseMonto(loansStepBloc.state.amount ?? localState.amount) ?? 0),
         const SizedBox(height: 15),
         BlocBuilder<LoansStepBloc, LoansStepState>(
           builder: (context, state) {

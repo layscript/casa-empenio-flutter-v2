@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:casa_empenio_pe/domain/domain.dart';
 import 'package:casa_empenio_pe/presentation/app/config/config.dart';
 import 'package:casa_empenio_pe/presentation/app/utils/medio_desembolso.dart';
+import 'package:casa_empenio_pe/presentation/app/utils/monto_utils.dart';
 import 'package:casa_empenio_pe/presentation/app/utils/sesion_segura.dart';
 import 'package:casa_empenio_pe/presentation/app/widgets/selector_medio_pago.dart';
 import 'package:dio/dio.dart';
@@ -32,13 +33,34 @@ dynamic _cuerpo(Response r) {
 }
 
 class InfoDesembolso {
-  InfoDesembolso(this.medio, this.banco, this.evidencias);
+  InfoDesembolso(this.medio, this.banco, this.evidencias, [this.partes]);
   final String medio;
   final String? banco;
   int evidencias;
+  /// Entrega mixta: cada parte (medio, banco, monto)
+  final List<Map<String, dynamic>>? partes;
 
   bool get esEfectivo => medio == 'EFECTIVO';
+  bool get esMixto => medio == 'MIXTO';
+  String _nombreMedio(String m, String? b) {
+    switch (m) {
+      case 'DEPOSITO':
+        return (b ?? '').trim().isEmpty ? 'Depósito' : 'Depósito $b';
+      case 'YAPE':
+        return 'Yape';
+      case 'PLIN':
+        return 'Plin';
+      case 'OTRO':
+        return 'Otro medio';
+      default:
+        return 'Efectivo';
+    }
+  }
+
   String get texto {
+    if (esMixto) {
+      return 'Entrega mixta: ${(partes ?? const []).map((p) => '${_nombreMedio('${p['medioPago']}', p['banco'] as String?)} ${textoMonto(num.tryParse('${p['monto']}') ?? 0)}').join(' + ')}';
+    }
     switch (medio) {
       case 'DEPOSITO':
         return (banco ?? '').trim().isEmpty ? 'Depósito' : 'Depósito · $banco';
@@ -53,11 +75,14 @@ class InfoDesembolso {
     }
   }
 
-  IconData get icono =>
-      medio == 'DEPOSITO' ? Icons.account_balance : Icons.smartphone;
-  Color get color => medio == 'DEPOSITO'
-      ? Colors.blue
-      : (medio == 'YAPE' ? Colors.purple : Colors.teal);
+  IconData get icono => esMixto
+      ? Icons.call_split
+      : (medio == 'DEPOSITO' ? Icons.account_balance : Icons.smartphone);
+  Color get color => esMixto
+      ? Colors.deepOrange
+      : (medio == 'DEPOSITO'
+          ? Colors.blue
+          : (medio == 'YAPE' ? Colors.purple : Colors.teal));
 }
 
 /// Pide al servidor los medios de varios préstamos juntos (un solo viaje) y los guarda para no repetir la consulta.
@@ -93,7 +118,8 @@ class MediosDesembolso {
         final m = b is Map ? b['${e.key}'] : null;
         if (m is Map) {
           final i = InfoDesembolso('${m['medioPago'] ?? 'EFECTIVO'}',
-              m['banco'] as String?, int.tryParse('${m['evidencias'] ?? 0}') ?? 0);
+              m['banco'] as String?, int.tryParse('${m['evidencias'] ?? 0}') ?? 0,
+              m['partes'] is List ? (m['partes'] as List).whereType<Map>().map((x) => Map<String, dynamic>.from(x)).toList() : null);
           _cache[e.key] = i;
           e.value.complete(i);
         } else {
@@ -153,7 +179,10 @@ Future<XFile?> _elegirCaptura(BuildContext context) async {
 
 /// En el paso 2 del préstamo: cómo se entrega + la captura que respalda Yape/Plin/depósito.
 class SelectorMedioConCaptura extends StatefulWidget {
-  const SelectorMedioConCaptura({super.key});
+  const SelectorMedioConCaptura({super.key, this.montoTotal});
+
+  /// Monto del préstamo (para comprobar que las partes de la entrega sumen lo mismo).
+  final double Function()? montoTotal;
 
   @override
   State<SelectorMedioConCaptura> createState() => _SelectorMedioConCapturaState();
@@ -163,24 +192,50 @@ class _SelectorMedioConCapturaState extends State<SelectorMedioConCaptura> {
   @override
   Widget build(BuildContext context) {
     final pide = MedioDesembolso.medio != 'EFECTIVO';
+    final enPartes = MedioDesembolso.partes != null;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        SelectorMedioPago(
-          pregunta: '¿Cómo le entregas el préstamo al cliente?',
-          ayudaEfectivo: 'Sale efectivo de la caja y se descuenta del cuadre.',
-          alCambiar: (medio, banco, completo) {
-            final antes = MedioDesembolso.medio;
-            MedioDesembolso.medio = medio;
-            MedioDesembolso.banco = banco;
-            MedioDesembolso.completo = completo;
-            if ((antes == 'EFECTIVO') != (medio == 'EFECTIVO')) {
-              if (medio == 'EFECTIVO') MedioDesembolso.capturaPath = null;
-              if (mounted) setState(() {});
+        if (!enPartes)
+          SelectorMedioPago(
+            pregunta: '¿Cómo le entregas el préstamo al cliente?',
+            ayudaEfectivo: 'Sale efectivo de la caja y se descuenta del cuadre.',
+            alCambiar: (medio, banco, completo) {
+              final antes = MedioDesembolso.medio;
+              MedioDesembolso.medio = medio;
+              MedioDesembolso.banco = banco;
+              MedioDesembolso.completo = completo;
+              if ((antes == 'EFECTIVO') != (medio == 'EFECTIVO')) {
+                if (medio == 'EFECTIVO') MedioDesembolso.capturaPath = null;
+                if (mounted) setState(() {});
+              }
+            },
+          ),
+        SwitchListTile(
+          dense: true,
+          contentPadding: EdgeInsets.zero,
+          title: const Text('Entregar en partes (ej.: efectivo + Yape)', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
+          subtitle: const Text('Una parte en efectivo y otra por Yape, Plin o depósito', style: TextStyle(fontSize: 11)),
+          value: enPartes,
+          onChanged: (v) => setState(() {
+            if (v) {
+              MedioDesembolso.medio = 'EFECTIVO';
+              MedioDesembolso.banco = null;
+              MedioDesembolso.completo = true;
+              MedioDesembolso.capturaPath = null;
+              MedioDesembolso.partes = [ParteEntrega(medio: 'EFECTIVO'), ParteEntrega(medio: 'YAPE')];
+            } else {
+              MedioDesembolso.partes = null;
             }
-          },
+          }),
         ),
-        if (pide) ...[
+        if (enPartes)
+          EntregaEnPartes(
+            partes: MedioDesembolso.partes!,
+            total: widget.montoTotal ?? () => 0,
+            conCaptura: true,
+          ),
+        if (!enPartes && pide) ...[
           const SizedBox(height: 8),
           Text(
             'Adjunta la captura del ${MedioDesembolso.medio == 'DEPOSITO' ? 'depósito' : MedioDesembolso.medio == 'YAPE' ? 'Yape' : 'pago'}: queda como evidencia de cómo se entregó.',
@@ -204,6 +259,140 @@ class _SelectorMedioConCapturaState extends State<SelectorMedioConCaptura> {
           ),
         ],
       ],
+    );
+  }
+}
+
+const _bancosEntrega = ['BCP', 'Interbank', 'BBVA', 'Scotiabank', 'Caja Huancayo', 'Banco de la Nación', 'Otro banco'];
+
+/// Editor de las partes de una entrega: cada parte con su medio, monto, banco (si es depósito) y captura.
+/// Muestra cuánto suman las partes y cuánto falta para llegar al monto del préstamo.
+class EntregaEnPartes extends StatefulWidget {
+  const EntregaEnPartes({super.key, required this.partes, required this.total, this.conCaptura = true});
+  final List<ParteEntrega> partes;
+  final double Function() total;
+  final bool conCaptura;
+
+  @override
+  State<EntregaEnPartes> createState() => _EntregaEnPartesState();
+}
+
+class _EntregaEnPartesState extends State<EntregaEnPartes> {
+  final Map<ParteEntrega, TextEditingController> _ctrl = {};
+
+  TextEditingController _c(ParteEntrega p) => _ctrl.putIfAbsent(p, () => TextEditingController(text: p.montoTxt));
+
+  @override
+  void dispose() {
+    for (final c in _ctrl.values) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  double get _suma => widget.partes.fold<double>(0, (a, p) => a + p.monto);
+
+  @override
+  Widget build(BuildContext context) {
+    final total = widget.total();
+    final falta = ((total - _suma) * 100).round() / 100;
+    final ok = total > 0 && falta.abs() < 0.005;
+    return Container(
+      margin: const EdgeInsets.only(top: 4),
+      padding: const EdgeInsets.all(8),
+      decoration: BoxDecoration(border: Border.all(color: ok ? Colors.green : Colors.orange), borderRadius: BorderRadius.circular(8)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        for (var i = 0; i < widget.partes.length; i++) _fila(i, widget.partes[i]),
+        TextButton.icon(
+          icon: const Icon(Icons.add),
+          label: const Text('Agregar otra parte'),
+          onPressed: widget.partes.length >= 6
+              ? null
+              : () => setState(() {
+                    final nueva = ParteEntrega(medio: 'YAPE', montoTxt: falta > 0 ? falta.toStringAsFixed(2) : '');
+                    widget.partes.add(nueva);
+                  }),
+        ),
+        Text(
+          total <= 0
+              ? 'Escribe primero el monto del préstamo.'
+              : ok
+                  ? 'Suma ${textoMonto(_suma)} = monto del préstamo ✔'
+                  : 'Suma ${textoMonto(_suma)} de ${textoMonto(total)}: ${falta > 0 ? 'faltan' : 'sobran'} ${textoMonto(falta.abs())}',
+          style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12, color: ok ? Colors.green.shade800 : Colors.deepOrange),
+        ),
+        if (widget.partes.any((p) => p.medio == 'EFECTIVO'))
+          Text(
+            'Solo la parte en efectivo (${textoMonto(widget.partes.where((p) => p.medio == 'EFECTIVO').fold<double>(0, (a, p) => a + p.monto))}) sale del efectivo de la caja.',
+            style: const TextStyle(fontSize: 11),
+          ),
+      ]),
+    );
+  }
+
+  Widget _fila(int i, ParteEntrega p) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Expanded(
+            flex: 5,
+            child: DropdownButtonFormField<String>(
+              value: p.medio,
+              isExpanded: true,
+              decoration: InputDecoration(labelText: 'Parte ${i + 1}', isDense: true),
+              items: const [
+                DropdownMenuItem(value: 'EFECTIVO', child: Text('Efectivo')),
+                DropdownMenuItem(value: 'YAPE', child: Text('Yape')),
+                DropdownMenuItem(value: 'PLIN', child: Text('Plin')),
+                DropdownMenuItem(value: 'DEPOSITO', child: Text('Depósito')),
+                DropdownMenuItem(value: 'OTRO', child: Text('Otro medio')),
+              ],
+              onChanged: (v) => setState(() {
+                p.medio = v ?? 'EFECTIVO';
+                if (p.medio != 'DEPOSITO') p.banco = null;
+                if (p.medio == 'EFECTIVO') p.capturaPath = null;
+              }),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            flex: 4,
+            child: TextField(
+              controller: _c(p),
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              inputFormatters: const [MontoFormatter()],
+              decoration: const InputDecoration(labelText: 'Monto S/', isDense: true),
+              onChanged: (v) => setState(() => p.montoTxt = v),
+            ),
+          ),
+          if (widget.partes.length > 2)
+            IconButton(
+              icon: const Icon(Icons.delete_outline, color: Colors.red),
+              onPressed: () => setState(() {
+                _ctrl.remove(p)?.dispose();
+                widget.partes.remove(p);
+              }),
+            ),
+        ]),
+        if (p.medio == 'DEPOSITO')
+          DropdownButtonFormField<String>(
+            value: p.banco,
+            isExpanded: true,
+            decoration: const InputDecoration(labelText: 'Banco del depósito', isDense: true),
+            items: _bancosEntrega.map((b) => DropdownMenuItem(value: b, child: Text(b))).toList(),
+            onChanged: (v) => setState(() => p.banco = v),
+          ),
+        if (widget.conCaptura && p.medio != 'EFECTIVO')
+          OutlinedButton.icon(
+            icon: Icon(p.capturaPath == null ? Icons.add_photo_alternate_outlined : Icons.check_circle, color: p.capturaPath == null ? null : Colors.green),
+            label: Text(p.capturaPath == null ? 'Captura de esta parte (obligatoria)' : 'Captura lista: ${p.capturaPath!.split('/').last}', overflow: TextOverflow.ellipsis),
+            onPressed: () async {
+              final x = await _elegirCaptura(context);
+              if (x != null && mounted) setState(() => p.capturaPath = x.path);
+            },
+          ),
+      ]),
     );
   }
 }

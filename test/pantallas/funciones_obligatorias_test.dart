@@ -187,4 +187,17 @@ void main() {
     expect(leer('lib/presentation/features/home/features/loans/widgets/show_info_client_loans.dart').contains('Corregir fecha de vencimiento (admin)'), isTrue);
     expect(leer('lib/presentation/app/utils/corregir_vencimiento.dart').contains('/prestamos/prestamos/corregir-vencimiento'), isTrue);
   });
+
+  test('Entrega del préstamo en partes (efectivo + Yape) al crear, al duplicar y al corregir', () {
+    final m = leer('lib/presentation/app/utils/medio_desembolso.dart');
+    expect(m.contains('errorPartes'), isTrue);
+    expect(leer('lib/presentation/app/utils/desembolso_evidencia.dart').contains('Entregar en partes'), isTrue);
+    expect(leer('lib/presentation/features/home/features/loans/feature/loans_step/views/loans_step_two_view.dart').contains('SelectorMedioConCaptura(montoTotal'), isTrue);
+    // Crear nuevo a partir de un préstamo anterior (duplicar) también elige cómo se entrega
+    final e = leer('lib/presentation/features/home/features/loans/widgets/edit_loan_bottom_sheet.dart');
+    expect(e.contains('SelectorMedioConCaptura(montoTotal'), isTrue);
+    expect(e.contains('MedioDesembolso.errorPartes'), isTrue);
+    expect(leer('lib/data/remoto/http_loans_repository.dart').contains("'desembolsos'"), isTrue);
+    expect(leer('lib/presentation/features/home/features/loans/widgets/cambiar_medio_desembolso.dart').contains('Se entregó en partes'), isTrue);
+  });
 }

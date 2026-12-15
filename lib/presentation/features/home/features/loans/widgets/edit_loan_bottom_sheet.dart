@@ -1,3 +1,6 @@
+import 'package:casa_empenio_pe/presentation/app/utils/medio_desembolso.dart';
+import 'package:casa_empenio_pe/presentation/app/utils/monto_utils.dart';
+import 'package:casa_empenio_pe/presentation/app/utils/desembolso_evidencia.dart';
 import 'dart:developer';
 import 'dart:io';
 
@@ -102,6 +105,7 @@ class _EditLoanBottomSheetState extends State<EditLoanBottomSheet> {
   @override
   void initState() {
     super.initState();
+    if (widget.isNuevo && widget.isRenew != true) MedioDesembolso.reiniciar();
     _getPrestamo();
     _getIntereses();
     _getCategories();
@@ -501,6 +505,16 @@ class _EditLoanBottomSheetState extends State<EditLoanBottomSheet> {
                   };
                 }).toList();
 
+                if (widget.isNuevo && widget.isRenew != true) {
+                  final montoEntrega = parseMonto(_montoPrestamoController.text) ?? 0;
+                  final errEntrega = MedioDesembolso.errorPartes(montoEntrega) ??
+                      (MedioDesembolso.faltaCaptura ? 'Falta adjuntar la captura de la entrega (Yape, Plin o depósito)' : null) ??
+                      (!MedioDesembolso.completo ? 'Elige el banco del depósito' : null);
+                  if (errEntrega != null) {
+                    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(errEntrega)));
+                    return;
+                  }
+                }
                 context.read<LoansBloc>().add(
                       UpdateAllLoan(
                         isNuevo: widget.isNuevo,
@@ -1625,6 +1639,7 @@ class _EditLoanBottomSheetState extends State<EditLoanBottomSheet> {
                       return null;
                     },
                     controller: _montoPrestamoController,
+                    esMonto: true,
                     //textDirection: TextDirection.rtl,
                     keyboardType: TextInputType.number,
                     /*  decoration: const InputDecoration(
@@ -1718,6 +1733,11 @@ class _EditLoanBottomSheetState extends State<EditLoanBottomSheet> {
             ), */
               labelText: 'Observaciones',
             ),
+            // Crear nuevo a partir de un préstamo anterior: también se elige cómo se entrega (efectivo, Yape, en partes...)
+            if (widget.isNuevo && widget.isRenew != true) ...[
+              const SizedBox(height: 15),
+              SelectorMedioConCaptura(montoTotal: () => parseMonto(_montoPrestamoController.text) ?? 0),
+            ],
             const SizedBox(height: 20),
             Row(
               mainAxisAlignment: MainAxisAlignment.start,
