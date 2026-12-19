@@ -588,7 +588,10 @@ class LoansBloc extends Bloc<LoansEvent, LoansState> {
       );
       result.fold(
         (error) => emit(
-          state.copyWith(loansRenewStatus: LoansStatus.updateLoansError),
+          state.copyWith(
+            loansRenewStatus: LoansStatus.updateLoansError,
+            error: error,
+          ),
         ),
         (contrato) {
           ultimoPrestamoCreado = contrato.numero;

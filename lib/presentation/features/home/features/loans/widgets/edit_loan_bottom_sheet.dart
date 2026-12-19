@@ -604,9 +604,11 @@ class _EditLoanBottomSheetState extends State<EditLoanBottomSheet> {
               builder: (context) {
                 return AlertDialog(
                   title: const Text('Error'),
-                  content: const Text(
-                    'Ocurrió un problema al guardar el prestamo, intentelo de nuevo.',
-                    style: TextStyle(
+                  content: Text(
+                    (state.error != null && state.error!.trim().isNotEmpty)
+                        ? state.error!
+                        : 'Ocurrió un problema al guardar el prestamo, intentelo de nuevo.',
+                    style: const TextStyle(
                         color: AppColors.primaryText,
                         fontWeight: FontWeight.normal),
                   ),
