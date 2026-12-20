@@ -650,7 +650,9 @@ class LoansBloc extends Bloc<LoansEvent, LoansState> {
         state.copyWith(loansStatus: LoansStatus.deleteLoanError),
       ),
       (caja) async {
-        if (caja?.id == event.idCaja) {
+        // Se puede eliminar un registro de un día anterior mientras haya una caja abierta: el servidor anula sus pagos
+        // y deja el movimiento contrario en la caja abierta (así la caja siempre cuadra).
+        if (caja != null) {
           final response = await _loansRepository.deleteLoan(
             idLoan: event.idLoan,
             userId: event.userId,
@@ -677,7 +679,7 @@ class LoansBloc extends Bloc<LoansEvent, LoansState> {
             state.copyWith(
               loansStatus: LoansStatus.deleteLoanError,
               error:
-                  'No se puede eliminar porque no pertenece a la caja actual',
+                  'No hay una caja abierta en esta sucursal. Abre la caja para poder eliminar.',
             ),
           );
         }

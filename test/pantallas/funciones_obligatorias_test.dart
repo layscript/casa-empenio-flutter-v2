@@ -211,4 +211,15 @@ void main() {
     expect(tramo.contains('savePhotoPayment('), isFalse);
     expect(leer('lib/presentation/features/home/features/reports/widgets/show_details_report_loans.dart').contains('pago.fotos'), isTrue);
   });
+
+  test('Eliminar un registro de otro día se permite con la caja abierta (el servidor reversa en la caja abierta)', () {
+    for (final f in [
+      'lib/presentation/features/home/features/loans/blocs/loans_bloc/loans_bloc.dart',
+      'lib/presentation/features/home/features/reports/bloc/reports_bloc.dart',
+    ]) {
+      final t = leer(f);
+      expect(t.contains('caja?.id == event.idCaja'), isFalse);
+      expect(t.contains('No hay una caja abierta en esta sucursal. Abre la caja para poder eliminar.'), isTrue);
+    }
+  });
 }

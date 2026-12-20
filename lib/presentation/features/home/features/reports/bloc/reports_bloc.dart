@@ -539,7 +539,9 @@ class ReportsBloc extends Bloc<ReportsEvent, ReportsState> {
           );
         },
         (caja) async {
-          if (caja?.id == event.idCaja) {
+          // Se puede eliminar un registro de un día anterior mientras haya una caja abierta: el servidor anula sus pagos
+        // y deja el movimiento contrario en la caja abierta (así la caja siempre cuadra).
+        if (caja != null) {
             final response = await _loansRepository.deleteLoan(
               idLoan: event.loanId,
               userId: event.userId,
@@ -580,7 +582,7 @@ class ReportsBloc extends Bloc<ReportsEvent, ReportsState> {
               state.copyWith(
                 statusCanceledContracts: ReportsContractsStatus.error,
                 message:
-                    'No se puede eliminar porque no pertenece a la caja actual',
+                    'No hay una caja abierta en esta sucursal. Abre la caja para poder eliminar.',
               ),
             );
           }
