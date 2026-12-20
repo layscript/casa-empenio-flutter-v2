@@ -200,4 +200,15 @@ void main() {
     expect(leer('lib/data/remoto/http_loans_repository.dart').contains("'desembolsos'"), isTrue);
     expect(leer('lib/presentation/features/home/features/loans/widgets/cambiar_medio_desembolso.dart').contains('Se entregó en partes'), isTrue);
   });
+
+  test('Liquidar sube TODAS las capturas (ej. Yape 500 + 300) y el reporte las muestra todas', () {
+    final b = leer('lib/presentation/features/home/features/loans/blocs/loans_bloc/loans_bloc.dart');
+    final ini = b.indexOf('_onSaveSettlementLoan(');
+    final fin = b.indexOf('_onAddAmountLoan(');
+    final tramo = b.substring(ini, fin);
+    expect(tramo.contains('savePhotosPayment(event.photos)'), isTrue);
+    expect(tramo.contains('urls: urlsImg'), isTrue);
+    expect(tramo.contains('savePhotoPayment('), isFalse);
+    expect(leer('lib/presentation/features/home/features/reports/widgets/show_details_report_loans.dart').contains('pago.fotos'), isTrue);
+  });
 }

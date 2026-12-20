@@ -575,18 +575,22 @@ class _ShowDetailsReportLoansState extends State<ShowDetailsReportLoans> {
                               ),
                               const SizedBox(height: 10),
                               if (pago.url != null)
-                                Row(
-                                  children: [
-                                    const Expanded(
-                                      child: Text(
-                                        'Imagen',
-                                      ),
+                                for (final foto in (pago.fotos.isNotEmpty ? pago.fotos : [pago.url!]))
+                                  Padding(
+                                    padding: const EdgeInsets.only(bottom: 6),
+                                    child: Row(
+                                      children: [
+                                        const Expanded(
+                                          child: Text(
+                                            'Imagen',
+                                          ),
+                                        ),
+                                        CustomImageApp(
+                                          urlImg: foto,
+                                        ),
+                                      ],
                                     ),
-                                    CustomImageApp(
-                                      urlImg: pago.url!,
-                                    ),
-                                  ],
-                                ),
+                                  ),
                             ],
                           );
                         }).toList(),

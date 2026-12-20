@@ -345,12 +345,21 @@ class LoansBloc extends Bloc<LoansEvent, LoansState> {
   ) async {
     if (state.loansStatus == LoansStatus.loading) return;
     emit(_loadingState);
-    final urlImg = await savePhotoPayment(event.photos);
+    // Todas las capturas (ej. Yape 500 + Yape 300): un solo pago con todas las fotos
+    final urlsImg = await savePhotosPayment(event.photos);
+    final urlImg = urlsImg.isNotEmpty ? urlsImg.first : '';
+    if ((event.photos ?? const []).isNotEmpty && urlsImg.length < event.photos!.length) {
+      // No se liquida si alguna captura no subió: así nunca queda dinero sin su comprobante
+      ultimoErrorPago = 'No se pudieron subir ${event.photos!.length - urlsImg.length} de ${event.photos!.length} capturas. Revisa la conexión y vuelve a intentar (no se registró el pago).';
+      emit(state.copyWith(loansStatus: LoansStatus.settlementError));
+      return;
+    }
     final resultPayment = await _loansRepository.savePayment(
       codigo: event.idPrestamo,
       monto: double.parse(event.monto),
       userId: event.userId,
       url: urlImg,
+      urls: urlsImg,
       efectivo: event.efectivo,
       medioPago: event.medioPago,
       banco: event.banco,
