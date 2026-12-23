@@ -222,4 +222,17 @@ void main() {
       expect(t.contains('No hay una caja abierta en esta sucursal. Abre la caja para poder eliminar.'), isTrue);
     }
   });
+
+  test('Aumento por compra: motivo en Aumento, saldo pendiente con evidencia y contrato con saldo', () {
+    final a = leer('lib/presentation/features/home/features/loans/widgets/add_amount_loan_dialog_client.dart');
+    expect(a.contains('Por compra del bien'), isTrue);
+    expect(a.contains('Aumento normal'), isTrue);
+    expect(a.contains('AddAmountLoan('), isTrue); // el aumento normal sigue igual
+    final c = leer('lib/presentation/app/utils/compra_por_aumento.dart');
+    expect(c.contains('/prestamos/prestamos/compra-por-aumento'), isTrue);
+    expect(c.contains('Falta la evidencia'), isTrue);
+    expect(c.contains('CompraPendienteCard'), isTrue);
+    expect(leer('lib/presentation/features/home/features/loans/widgets/show_info_client_loans.dart').contains('CompraPendienteCard('), isTrue);
+    expect(leer('lib/presentation/app/utils/contrato_compra_clausulas.dart').contains('SALDO de S/.'), isTrue);
+  });
 }

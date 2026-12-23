@@ -33,6 +33,23 @@ String _documentoTexto(DatosContrato d) {
   return 'Acredita su propiedad con: $doc';
 }
 
+/// Texto de la cláusula del precio. Si queda un saldo pendiente (compra de un bien que estaba en préstamo) se detalla lo recibido y el saldo.
+String _precioTexto(DatosContrato d, String precio, String vendedor, String comprador) {
+  if (!(d.parcial && d.empresaCompra)) {
+    return 'El precio pactado es de $precio, que $comprador paga ${_medioTexto(d)}. $vendedor declara haberlo recibido a su entera satisfacción, por lo que el presente documento sirve de recibo y de cancelación total del precio. '
+        'Nada se debe por ningún concepto adicional.';
+  }
+  final previo = d.previoPrestamo ?? 0;
+  final hoy = d.adelanto! - previo;
+  final composicion = previo > 0
+      ? ', de los cuales S/. ${_m(previo)} (${precioEnLetras(previo)}) corresponden al préstamo${d.prestamoCodigo != null ? ' N° ${d.prestamoCodigo}' : ''} ya entregado a $vendedor, que queda compensado y cancelado por esta compraventa, y S/. ${_m(hoy)} (${precioEnLetras(hoy)}) se entregan ${_medioTexto(d)}'
+      : ' ${_medioTexto(d)}';
+  final motivo = d.motivoSaldo.trim().isEmpty ? '' : ', por encontrarse pendiente ${d.motivoSaldo.trim()}';
+  return 'El precio pactado es de $precio, que $comprador paga de la siguiente manera: a) S/. ${_m(d.adelanto!)} (${precioEnLetras(d.adelanto!)}) recibidos por $vendedor a su entera satisfacción$composicion; '
+      'y b) el SALDO de S/. ${_m(d.saldo)} (${precioEnLetras(d.saldo)}), que $comprador cancelará a más tardar el ${d.fechaLimite != null ? fechaLarga(d.fechaLimite!) : '__________'}$motivo. '
+      'Con el pago de ese saldo, $vendedor declara que nada más se le debe por ningún concepto. La compraventa y la transferencia del bien son definitivas desde la firma de este documento.';
+}
+
 /// Cláusulas numeradas del contrato. [tabla] es la tabla de características del bien (se coloca tras la primera cláusula).
 List<w.Widget> clausulasCompra(DatosContrato d, w.TextStyle base, w.TextStyle neg, {required w.Widget tabla}) {
   final bien = d.descripcion.trim().toUpperCase();
@@ -55,8 +72,7 @@ List<w.Widget> clausulasCompra(DatosContrato d, w.TextStyle base, w.TextStyle ne
     ),
     (
       'PRECIO Y FORMA DE PAGO',
-      'El precio pactado es de $precio, que $comprador paga ${_medioTexto(d)}. $vendedor declara haberlo recibido a su entera satisfacción, por lo que el presente documento sirve de recibo y de cancelación total del precio. '
-          'Nada se debe por ningún concepto adicional.',
+      _precioTexto(d, precio, vendedor, comprador),
     ),
     (
       'ENTREGA, TRADICIÓN Y RIESGOS',
@@ -168,14 +184,16 @@ List<w.Widget> declaracionJuradaCompra(DatosContrato d, w.TextStyle base, w.Text
     'Soy el único y legítimo propietario del bien y tengo plena facultad para venderlo. ${_documentoTexto(d)}.',
     'Adquirí el bien de forma lícita. No proviene de robo, hurto, estafa, receptación ni de ninguna actividad ilícita.',
     'El bien no tiene denuncia de robo o pérdida, requisitoria, orden de captura, bloqueo, medida cautelar ni embargo.',
-    'El bien no está empeñado, prendado ni dado en garantía a ninguna persona o entidad, ni lo he vendido antes a otra persona.',
+    d.prestamoCodigo != null
+        ? 'El bien solo estuvo dado en garantía a favor de la empresa compradora (préstamo N° ${d.prestamoCodigo}), que queda cancelado con esta venta; no está empeñado, prendado ni dado en garantía a ninguna otra persona o entidad, ni lo he vendido antes a otra persona.'
+        : 'El bien no está empeñado, prendado ni dado en garantía a ninguna persona o entidad, ni lo he vendido antes a otra persona.',
     'Mi estado civil es ${d.estadoCivil.trim().isEmpty ? '____________' : d.estadoCivil.trim().toUpperCase()}. ${['casado', 'casada', 'conviviente'].contains(d.estadoCivil.trim().toLowerCase()) ? 'Mi cónyuge o conviviente conoce y autoriza esta venta.' : 'El bien es de mi exclusiva propiedad y no pertenece a una sociedad conyugal.'}',
     if (veh)
       'El vehículo no tiene papeletas, multas, deuda de impuesto vehicular, peajes ni obligaciones pendientes. Los datos de serie, chasis, motor y placa son los reales. Me comprometo a firmar la transferencia con firma legalizada cuando se me solicite.'
     else
       'El artefacto no tiene bloqueo del operador ni reporte de robo, y está libre de cuentas vinculadas (Google, iCloud, Samsung u otras). Entrego las claves necesarias.',
     'Los datos y documentos que he entregado son verdaderos y auténticos.',
-    'Sé que vendo el bien como bien de SEGUNDO USO, que esta es una compraventa definitiva y NO un préstamo, y que no hay devolución del bien, recompra ni arrepentimiento. He recibido el precio acordado a mi entera satisfacción.',
+    'Sé que vendo el bien como bien de SEGUNDO USO, que esta es una compraventa definitiva y NO un préstamo, y que no hay devolución del bien, recompra ni arrepentimiento. ${d.parcial ? 'He recibido S/. ${_m(d.adelanto!)} a mi entera satisfacción y el saldo de S/. ${_m(d.saldo)} se me pagará en la fecha acordada.' : 'He recibido el precio acordado a mi entera satisfacción.'}',
     'Autorizo la verificación de mis datos y del bien, y el tratamiento de mis datos personales, fotografías y huella digital (Ley N° 29733).',
   ];
   final out = <w.Widget>[

@@ -1,6 +1,7 @@
 import 'package:casa_empenio_pe/data/remoto/http_loans_repository.dart' show ultimoErrorPago;
 import 'package:casa_empenio_pe/domain/domain.dart';
 import 'package:casa_empenio_pe/presentation/app/config/config.dart';
+import 'package:casa_empenio_pe/presentation/app/utils/compra_por_aumento.dart';
 import 'package:casa_empenio_pe/presentation/app/utils/custom_image_picker.dart';
 import 'package:casa_empenio_pe/presentation/app/utils/utils.dart';
 import 'package:casa_empenio_pe/presentation/app/widgets/selector_medio_pago.dart';
@@ -139,6 +140,30 @@ class _AddAmountLoanDialogClientState extends State<AddAmountLoanDialogClient> {
                           fontSize: 18,
                         ),
                       ),
+                      if (loan?.estado != 'VENTA' && loan != null) ...[
+                        const SizedBox(height: 10),
+                        const Text('¿Por qué es este aumento?', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
+                        const SizedBox(height: 6),
+                        Wrap(
+                          spacing: 8,
+                          children: [
+                            const ChoiceChip(label: Text('Aumento normal'), selected: true),
+                            ActionChip(
+                              avatar: const Icon(Icons.shopping_cart_checkout, size: 16),
+                              label: const Text('Por compra del bien'),
+                              onPressed: () {
+                                final raiz = Navigator.of(context, rootNavigator: true).context;
+                                Navigator.pop(context);
+                                mostrarCompraPorAumento(raiz, loan: loan);
+                              },
+                            ),
+                          ],
+                        ),
+                        const Text(
+                          '«Por compra»: el cliente te vende el bien; pasa a venta y puede quedar un saldo pendiente.',
+                          style: TextStyle(fontSize: 11, color: Colors.black54),
+                        ),
+                      ],
                       const SizedBox(height: 10),
                       Text(
                           'Aumento Total Prestado: S/. ${oCcy.format(double.parse(loan?.monto ?? '0.00'))}'),

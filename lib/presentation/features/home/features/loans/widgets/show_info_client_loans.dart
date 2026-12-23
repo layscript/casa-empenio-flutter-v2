@@ -1,6 +1,7 @@
 import 'package:casa_empenio_pe/domain/domain.dart';
 import 'package:casa_empenio_pe/presentation/app/assets/assets.dart';
 import 'package:casa_empenio_pe/presentation/app/config/config.dart';
+import 'package:casa_empenio_pe/presentation/app/utils/compra_por_aumento.dart';
 import 'package:casa_empenio_pe/presentation/app/utils/corregir_vencimiento.dart';
 import 'package:casa_empenio_pe/presentation/app/utils/utils.dart';
 import 'package:casa_empenio_pe/presentation/features/home/features/loans/blocs/loans_bloc/loans_bloc.dart';
@@ -283,6 +284,8 @@ class _ShowInfoClientLoansState extends State<ShowInfoClientLoans> {
                           ),
                         ),
                       ],
+                      // Compra del bien por aumento: saldo pendiente, pago con evidencia y contrato
+                      if (loan != null) CompraPendienteCard(loan: loan!),
                       const SizedBox(height: 10),
                       Text(
                         'Aumentos (${loan?.aumentos?.length ?? '0'})',

@@ -63,7 +63,17 @@ class DatosContrato {
     this.estadoCivil = '',
     this.celular = '',
     this.formaPago = '',
+    this.previoPrestamo,
+    this.prestamoCodigo,
+    this.motivoSaldo = '',
   });
+
+  /// Compra de un bien que estaba en préstamo: lo ya prestado cuenta dentro del precio (y el N° del préstamo).
+  final double? previoPrestamo;
+  final int? prestamoCodigo;
+
+  /// Por qué queda un saldo pendiente (ej.: falta firmar la placa). Solo contrato de compra.
+  final String motivoSaldo;
 
   /// Cómo se pagó (EFECTIVO, o el texto del depósito: «depósito en Caja Huancayo»). Solo contrato de compra.
   final String medioPago;
@@ -875,6 +885,11 @@ class _ContratoCompraVentaPageState extends State<ContratoCompraVentaPage> {
       ciudad: c('ciudad').text,
       fecha: _fecha,
       formaPago: c('formaPago').text,
+      adelanto: _empresaCompra ? double.tryParse((widget.prellenado?['adelanto'] ?? '').replaceAll(',', '.')) : null,
+      fechaLimite: _empresaCompra ? DateTime.tryParse(widget.prellenado?['fechaLimite'] ?? '') : null,
+      previoPrestamo: _empresaCompra ? double.tryParse((widget.prellenado?['previoPrestamo'] ?? '').replaceAll(',', '.')) : null,
+      prestamoCodigo: _empresaCompra ? int.tryParse(widget.prellenado?['prestamoCodigo'] ?? '') : null,
+      motivoSaldo: widget.prellenado?['motivoSaldo'] ?? '',
     );
     // La proforma es solo una cotización para el cliente: no registra venta ni mueve caja
     if (proforma) {
