@@ -261,7 +261,7 @@ class _ContratoCompraFirmaPageState extends State<ContratoCompraFirmaPage> {
                         Text('DNI: ${widget.dni}'),
                         Text('Bien: ${widget.descripcion}'),
                         Text('Precio: S/. ${widget.precio.toStringAsFixed(2)}', style: const TextStyle(fontWeight: FontWeight.bold)),
-                        Text('Ya prestado (cuenta dentro del precio): S/. ${widget.previoPrestamo.toStringAsFixed(2)}'),
+                        Text('Deuda del cliente descontada (capital e intereses): S/. ${widget.previoPrestamo.toStringAsFixed(2)}'),
                         if (d.parcial) Text('Saldo pendiente: S/. ${d.saldo.toStringAsFixed(2)}${widget.fechaLimite != null ? ' hasta el ${DateFormat('dd/MM/yyyy').format(widget.fechaLimite!)}' : ''}'),
                       ]),
                     ),

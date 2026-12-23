@@ -42,7 +42,7 @@ String _precioTexto(DatosContrato d, String precio, String vendedor, String comp
   final previo = d.previoPrestamo ?? 0;
   final hoy = d.adelanto! - previo;
   final composicion = previo > 0
-      ? ', de los cuales S/. ${_m(previo)} (${precioEnLetras(previo)}) corresponden al préstamo${d.prestamoCodigo != null ? ' N° ${d.prestamoCodigo}' : ''} ya entregado a $vendedor, que queda compensado y cancelado por esta compraventa, y S/. ${_m(hoy)} (${precioEnLetras(hoy)}) se entregan ${_medioTexto(d)}'
+      ? ', de los cuales S/. ${_m(previo)} (${precioEnLetras(previo)}) corresponden a la deuda pendiente del préstamo${d.prestamoCodigo != null ? ' N° ${d.prestamoCodigo}' : ''} que $vendedor mantenía con $comprador (capital e intereses), la cual queda compensada y totalmente cancelada por esta compraventa, y S/. ${_m(hoy)} (${precioEnLetras(hoy)}) se entregan ${_medioTexto(d)}'
       : ' ${_medioTexto(d)}';
   final motivo = d.motivoSaldo.trim().isEmpty ? '' : ', por encontrarse pendiente ${d.motivoSaldo.trim()}';
   return 'El precio pactado es de $precio, que $comprador paga de la siguiente manera: a) S/. ${_m(d.adelanto!)} (${precioEnLetras(d.adelanto!)}) recibidos por $vendedor a su entera satisfacción$composicion; '

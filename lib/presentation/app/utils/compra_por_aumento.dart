@@ -150,6 +150,7 @@ class _CompraPorAumentoDialog extends StatefulWidget {
 
 class _CompraPorAumentoDialogState extends State<_CompraPorAumentoDialog> {
   final _precio = TextEditingController();
+  late final TextEditingController _deudaCtrl;
   final _saldo = TextEditingController();
   final _motivo = TextEditingController(text: 'la firma de la placa por parte del propietario');
   final _obs = TextEditingController();
@@ -161,14 +162,27 @@ class _CompraPorAumentoDialogState extends State<_CompraPorAumentoDialog> {
   String? _error;
   bool _enviando = false;
 
-  double get _previo => double.tryParse(widget.loan.monto ?? '0') ?? 0;
+  double get _capital => double.tryParse(widget.loan.monto ?? '0') ?? 0;
+  double get _interes => double.tryParse(widget.loan.ganancia ?? '0') ?? 0;
+  double get _pagado => (widget.loan.pagos ?? const []).fold<double>(0, (a, b) => a + (double.tryParse(b.monto ?? '0') ?? 0));
+
+  /// Lo que el cliente debe HOY (capital + intereses − pagos): es lo que se descuenta del precio.
+  double get _deudaSugerida => (_capital + _interes - _pagado).clamp(0, double.infinity).toDouble();
+
+  @override
+  void initState() {
+    super.initState();
+    _deudaCtrl = TextEditingController(text: _deudaSugerida.toStringAsFixed(2));
+  }
+
+  double get _previo => parseMonto(_deudaCtrl.text) ?? 0;
   double get _precioN => parseMonto(_precio.text) ?? 0;
   double get _saldoN => parseMonto(_saldo.text) ?? 0;
   double get _hoy => _precioN - _previo - _saldoN;
 
   String? get _problema {
     if (_precioN <= 0) return 'Escribe el precio total de la compra';
-    if (_precioN <= _previo) return 'El precio de compra debe ser mayor a lo ya prestado (${textoMonto(_previo)})';
+    if (_precioN <= _previo) return 'El precio de compra debe ser mayor a lo que el cliente debe (${textoMonto(_previo)})';
     if (_saldoN < 0) return 'El saldo no puede ser negativo';
     if (_hoy < 0) return 'El saldo pendiente es mayor que lo que falta pagar';
     if (_saldoN > 0 && _motivo.text.trim().length < 3) return 'Escribe por qué queda un saldo pendiente';
@@ -194,6 +208,7 @@ class _CompraPorAumentoDialogState extends State<_CompraPorAumentoDialog> {
         'prestamoCodigo': widget.loan.codigo,
         'usuarioId': user?.id,
         'precioTotal': _precioN,
+        'deudaCompensada': _previo,
         'saldoPendiente': _saldoN,
         'motivoSaldo': _saldoN > 0 ? _motivo.text.trim() : null,
         'fechaPrometida': _saldoN > 0 ? DateFormat('yyyy-MM-dd').format(_fecha) : null,
@@ -236,11 +251,23 @@ class _CompraPorAumentoDialogState extends State<_CompraPorAumentoDialog> {
               style: TextStyle(fontSize: 12, color: Colors.black54),
             ),
             const SizedBox(height: 8),
-            Text('Ya prestado en este préstamo: ${textoMonto(_previo)}', style: const TextStyle(fontWeight: FontWeight.bold)),
+            Text(
+              'El cliente debe hoy: capital ${textoMonto(_capital)} + intereses ${textoMonto(_interes)}${_pagado > 0 ? ' − pagos ${textoMonto(_pagado)}' : ''} = ${textoMonto(_deudaSugerida)}',
+              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+            ),
+            const SizedBox(height: 8),
+            AppTextFormField(
+              keyboardType: TextInputType.number,
+              labelText: 'Deuda del cliente que se descuenta del precio (puedes corregirla)',
+              esMonto: true,
+              controller: _deudaCtrl,
+              validator: (v) => null,
+              isValid: (_) => setState(() {}),
+            ),
             const SizedBox(height: 10),
             AppTextFormField(
               keyboardType: TextInputType.number,
-              labelText: 'Precio TOTAL de la compra (incluye lo ya prestado)',
+              labelText: 'Precio TOTAL de la compra (incluye lo que el cliente debe)',
               esMonto: true,
               controller: _precio,
               validator: (v) => null,
@@ -286,7 +313,7 @@ class _CompraPorAumentoDialogState extends State<_CompraPorAumentoDialog> {
                     ? 'Escribe el precio total para ver cuánto sale hoy de caja.'
                     : nuevo < 0
                         ? 'Revisa los montos: no cuadran.'
-                        : 'Hoy sale: ${textoMonto(nuevo)}  (precio ${textoMonto(_precioN)} − ya prestado ${textoMonto(_previo)}${_saldoN > 0 ? ' − saldo ${textoMonto(_saldoN)}' : ''})'
+                        : 'Hoy sale: ${textoMonto(nuevo)}  (precio ${textoMonto(_precioN)} − deuda del cliente ${textoMonto(_previo)}${_saldoN > 0 ? ' − saldo ${textoMonto(_saldoN)}' : ''})'
                             '${_saldoN > 0 ? '\nQueda pendiente: ${textoMonto(_saldoN)}' : ''}',
                 style: const TextStyle(fontSize: 13),
               ),
@@ -475,7 +502,7 @@ class _CompraPendienteCardState extends State<CompraPendienteCard> {
             ),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(
-                'COMPRA del bien por ${textoMonto(_num(c['precioTotal']))} (ya prestado ${textoMonto(_num(c['montoPrevio']))}, pagado el día de la compra ${textoMonto(_num(c['pagadoHoy']))})',
+                'COMPRA del bien por ${textoMonto(_num(c['precioTotal']))} (deuda del cliente descontada ${textoMonto(_num(c['montoPrevio']))}, pagado el día de la compra ${textoMonto(_num(c['pagadoHoy']))})',
                 style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
               ),
               if (c['estado'] == 'PENDIENTE')
