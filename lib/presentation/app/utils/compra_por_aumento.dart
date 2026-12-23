@@ -151,6 +151,7 @@ class _CompraPorAumentoDialog extends StatefulWidget {
 class _CompraPorAumentoDialogState extends State<_CompraPorAumentoDialog> {
   final _precio = TextEditingController();
   late final TextEditingController _deudaCtrl;
+  final _motivoDesc = TextEditingController(text: 'Acuerdo con el cliente');
   final _saldo = TextEditingController();
   final _motivo = TextEditingController(text: 'la firma de la placa por parte del propietario');
   final _obs = TextEditingController();
@@ -176,6 +177,7 @@ class _CompraPorAumentoDialogState extends State<_CompraPorAumentoDialog> {
   }
 
   double get _previo => parseMonto(_deudaCtrl.text) ?? 0;
+  bool get _cobraMenos => _previo < _deudaSugerida - 0.009;
   double get _precioN => parseMonto(_precio.text) ?? 0;
   double get _saldoN => parseMonto(_saldo.text) ?? 0;
   double get _hoy => _precioN - _previo - _saldoN;
@@ -186,6 +188,7 @@ class _CompraPorAumentoDialogState extends State<_CompraPorAumentoDialog> {
     if (_saldoN < 0) return 'El saldo no puede ser negativo';
     if (_hoy < 0) return 'El saldo pendiente es mayor que lo que falta pagar';
     if (_saldoN > 0 && _motivo.text.trim().length < 3) return 'Escribe por qué queda un saldo pendiente';
+    if (_cobraMenos && _motivoDesc.text.trim().length < 3) return 'Escribe el motivo por el que cobras menos de lo que debe';
     if (!_medioCompleto) return 'Completa el medio de pago';
     if ((_fotos ?? const []).isEmpty) return 'Falta la evidencia (foto del pago, voucher o entrega)';
     return null;
@@ -209,6 +212,7 @@ class _CompraPorAumentoDialogState extends State<_CompraPorAumentoDialog> {
         'usuarioId': user?.id,
         'precioTotal': _precioN,
         'deudaCompensada': _previo,
+        'motivoDescuento': _cobraMenos ? _motivoDesc.text.trim() : null,
         'saldoPendiente': _saldoN,
         'motivoSaldo': _saldoN > 0 ? _motivo.text.trim() : null,
         'fechaPrometida': _saldoN > 0 ? DateFormat('yyyy-MM-dd').format(_fecha) : null,
@@ -256,14 +260,48 @@ class _CompraPorAumentoDialogState extends State<_CompraPorAumentoDialog> {
               style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
             ),
             const SizedBox(height: 8),
+            const Text('¿Cuánto cobras de lo anterior?', style: TextStyle(fontWeight: FontWeight.bold)),
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 8,
+              children: [
+                ActionChip(
+                  label: Text('Cobrar todo ${textoMonto(_deudaSugerida)}'),
+                  onPressed: () => setState(() => _deudaCtrl.text = _deudaSugerida.toStringAsFixed(2)),
+                ),
+                if (_interes > 0)
+                  ActionChip(
+                    label: Text('Solo el capital ${textoMonto(_capital)}'),
+                    onPressed: () => setState(() => _deudaCtrl.text = _capital.toStringAsFixed(2)),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 8),
             AppTextFormField(
               keyboardType: TextInputType.number,
-              labelText: 'Deuda del cliente que se descuenta del precio (puedes corregirla)',
+              labelText: 'Monto que cobras de lo anterior (puedes poner otro: 550, 500...)',
               esMonto: true,
               controller: _deudaCtrl,
               validator: (v) => null,
               isValid: (_) => setState(() {}),
             ),
+            if (_cobraMenos) ...[
+              const SizedBox(height: 8),
+              Text(
+                'Cobras ${textoMonto(_deudaSugerida - _previo)} menos de lo que debe. Queda en Auditoría.',
+                style: TextStyle(fontSize: 12, color: Colors.orange.shade800),
+              ),
+              const SizedBox(height: 6),
+              TextField(
+                controller: _motivoDesc,
+                onChanged: (_) => setState(() {}),
+                decoration: const InputDecoration(labelText: 'Motivo del descuento', border: OutlineInputBorder(), isDense: true),
+              ),
+            ] else if (_previo > _deudaSugerida + 0.009)
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Text('Cobras ${textoMonto(_previo - _deudaSugerida)} más de lo que debe.', style: TextStyle(fontSize: 12, color: Colors.blue.shade800)),
+              ),
             const SizedBox(height: 10),
             AppTextFormField(
               keyboardType: TextInputType.number,

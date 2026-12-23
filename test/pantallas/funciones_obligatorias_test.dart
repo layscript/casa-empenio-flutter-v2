@@ -245,4 +245,12 @@ void main() {
     expect(f.contains('obtenerFirmaEmpresa'), isTrue);
     expect(leer('lib/presentation/app/utils/expedientes_view.dart').contains('abrirExpedienteCompleto'), isTrue);
   });
+
+  test('Compra por aumento: pregunta cuánto cobrar de lo anterior (todo, capital u otro) y pide motivo si cobra menos', () {
+    final c = leer('lib/presentation/app/utils/compra_por_aumento.dart');
+    expect(c.contains('¿Cuánto cobras de lo anterior?'), isTrue);
+    expect(c.contains('Solo el capital'), isTrue);
+    expect(c.contains("'motivoDescuento'"), isTrue);
+    expect(c.contains("'deudaCompensada'"), isTrue);
+  });
 }
