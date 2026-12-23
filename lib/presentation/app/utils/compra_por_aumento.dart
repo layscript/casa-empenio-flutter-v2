@@ -2,8 +2,10 @@ import 'dart:convert';
 
 import 'package:casa_empenio_pe/domain/domain.dart';
 import 'package:casa_empenio_pe/presentation/app/config/config.dart';
+import 'package:casa_empenio_pe/presentation/app/utils/compra_firma_page.dart';
 import 'package:casa_empenio_pe/presentation/app/utils/contrato_compraventa.dart';
 import 'package:casa_empenio_pe/presentation/app/utils/custom_image_picker.dart';
+import 'package:casa_empenio_pe/presentation/app/utils/expedientes_view.dart';
 import 'package:casa_empenio_pe/presentation/app/utils/monto_utils.dart';
 import 'package:casa_empenio_pe/presentation/app/utils/sesion_segura.dart';
 import 'package:casa_empenio_pe/presentation/app/widgets/selector_medio_pago.dart';
@@ -60,45 +62,70 @@ Future<List<Map<String, dynamic>>> comprasDePrestamo(int codigo) async {
   return [];
 }
 
+/// IDs de compras de este préstamo que ya tienen su contrato firmado en el expediente.
+Future<Set<int>> comprasFirmadas(int codigo) async {
+  try {
+    final r = await _dio().get<dynamic>('/expediente/venta-contrato/prestamo/$codigo');
+    final b = _cuerpo(r);
+    if (b is List) {
+      return b
+          .where((e) => e is Map && e['tipo'] == 'COMPRA' && e['compraId'] != null)
+          .map((e) => int.tryParse('${(e as Map)['compraId']}') ?? 0)
+          .toSet();
+    }
+  } catch (_) {}
+  return {};
+}
+
 double _num(dynamic v) => double.tryParse('${v ?? 0}') ?? 0;
 
-/// Abre el contrato de compra y venta ya lleno (nombre, bien, precio, lo ya prestado, lo recibido y el saldo).
-void abrirContratoCompra(BuildContext context, LoansEntity loan, Map<String, dynamic> compra) {
+/// Abre el contrato de compra y venta ya lleno y LISTO PARA FIRMAR (firma del vendedor + huella + firma de la empresa).
+/// Al firmar queda anexado al expediente del préstamo.
+Future<bool?> abrirContratoCompra(BuildContext context, LoansEntity loan, Map<String, dynamic> compra) {
   final cli = loan.cliente;
   final bien = (loan.bienesGarantia ?? const []).isNotEmpty ? loan.bienesGarantia!.first : null;
   final precio = _num(compra['precioTotal']);
-  final recibido = _num(compra['montoPrevio']) + _num(compra['pagadoHoy']);
+  final previo = _num(compra['montoPrevio']);
+  final pendiente = compra['estado'] == 'PENDIENTE' && _num(compra['saldoInicial']) > 0;
   final fecha = compra['fechaPrometida']?.toString();
   final esVehiculo = (bien?.motor ?? '').isNotEmpty || (bien?.placa ?? '').isNotEmpty;
-  Navigator.push(
+  final medio = '${compra['medioPago'] ?? 'EFECTIVO'}'.toUpperCase();
+  final banco = '${compra['banco'] ?? ''}'.trim();
+  final medioTexto = medio == 'EFECTIVO'
+      ? ''
+      : medio == 'DEPOSITO'
+          ? 'depósito en ${banco.isEmpty ? 'banco' : banco}'
+          : medio == 'YAPE'
+              ? 'Yape'
+              : medio == 'PLIN'
+                  ? 'Plin'
+                  : 'otro medio de pago';
+  return Navigator.push<bool>(
     context,
-    MaterialPageRoute<void>(
-      builder: (_) => ContratoCompraVentaPage(
-        esVehiculoInicial: esVehiculo,
-        prellenado: {
-          'nombre': '${cli?.nombres ?? ''} ${cli?.apellidos ?? ''}'.trim(),
-          'dni': cli?.dni ?? '',
-          'domicilio': cli?.domicilio ?? '',
-          'descripcion': bien?.description ?? '',
-          'marca': bien?.marca ?? '',
-          'modelo': bien?.modelo ?? '',
-          'color': bien?.color ?? '',
-          'serie': bien?.serie ?? '',
-          'placa': bien?.placa ?? '',
-          'motor': bien?.motor ?? '',
-          'carroceria': bien?.carroceria ?? '',
-          'anio': bien?.anio?.toString() ?? '',
-          'estado': bien?.estado ?? '',
-          'precio': precio.toStringAsFixed(2),
-          // Solo si todavía queda saldo por pagar
-          if (_num(compra['saldoInicial']) > 0 && compra['estado'] == 'PENDIENTE') ...{
-            'adelanto': recibido.toStringAsFixed(2),
-            'fechaLimite': fecha == null ? '' : fecha.substring(0, 10),
-            'motivoSaldo': compra['motivoSaldo']?.toString() ?? '',
-          },
-          'previoPrestamo': _num(compra['montoPrevio']).toStringAsFixed(2),
-          'prestamoCodigo': '${loan.codigo ?? ''}',
-        },
+    MaterialPageRoute<bool>(
+      builder: (_) => ContratoCompraFirmaPage(
+        compraId: int.tryParse('${compra['id']}') ?? 0,
+        prestamoCodigo: loan.codigo ?? 0,
+        esVehiculo: esVehiculo,
+        nombre: '${cli?.nombres ?? ''} ${cli?.apellidos ?? ''}'.trim(),
+        dni: cli?.dni ?? '',
+        domicilio: cli?.domicilio ?? '',
+        descripcion: bien?.description ?? '',
+        marca: bien?.marca ?? '',
+        modelo: bien?.modelo ?? '',
+        color: bien?.color ?? '',
+        serie: bien?.serie ?? '',
+        placa: bien?.placa ?? '',
+        motor: bien?.motor ?? '',
+        carroceria: bien?.carroceria ?? '',
+        anio: bien?.anio?.toString() ?? '',
+        estadoBien: bien?.estado ?? '',
+        precio: precio,
+        previoPrestamo: previo,
+        recibido: pendiente ? previo + _num(compra['pagadoHoy']) : null,
+        fechaLimite: pendiente && fecha != null ? DateTime.tryParse(fecha.substring(0, 10)) : null,
+        motivoSaldo: compra['motivoSaldo']?.toString() ?? '',
+        medioPago: medioTexto,
       ),
     ),
   );
@@ -177,28 +204,12 @@ class _CompraPorAumentoDialogState extends State<_CompraPorAumentoDialog> {
       });
       final compra = Map<String, dynamic>.from(_cuerpo(r) as Map);
       if (!mounted) return;
+      final rootCtx = Navigator.of(context, rootNavigator: true).context;
       Navigator.pop(context, true);
-      await showDialog<void>(
-        context: context,
-        barrierDismissible: false,
-        builder: (ctx) => AlertDialog(
-          title: const Text('Compra registrada', style: TextStyle(color: Colors.green)),
-          content: Text('El bien pasó a VENTA y la compra quedó en caja y Auditoría.'
-              '${_saldoN > 0 ? '\n\nQuedó un saldo pendiente de ${textoMonto(_saldoN)} para el ${DateFormat('dd/MM/yyyy').format(_fecha)}. Lo pagas desde el préstamo, con evidencia.' : ''}'
-              '\n\nAhora genera el contrato de compra y venta para firmarlo.'),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Después')),
-            FilledButton.icon(
-              icon: const Icon(Icons.picture_as_pdf),
-              label: const Text('Generar contrato'),
-              onPressed: () {
-                Navigator.pop(ctx);
-                abrirContratoCompra(context, widget.loan, compra);
-              },
-            ),
-          ],
-        ),
-      );
+      // El contrato sale solo, ya lleno y listo para firmar (firma + huella + empresa)
+      compra['medioPago'] = _medio;
+      compra['banco'] = _banco;
+      await abrirContratoCompra(rootCtx, widget.loan, compra);
     } catch (e) {
       setState(() {
         _enviando = false;
@@ -425,6 +436,7 @@ class CompraPendienteCard extends StatefulWidget {
 
 class _CompraPendienteCardState extends State<CompraPendienteCard> {
   List<Map<String, dynamic>> _compras = [];
+  Set<int> _firmadas = {};
 
   @override
   void initState() {
@@ -436,7 +448,13 @@ class _CompraPendienteCardState extends State<CompraPendienteCard> {
     final codigo = widget.loan.codigo;
     if (codigo == null) return;
     final c = await comprasDePrestamo(codigo);
-    if (mounted) setState(() => _compras = c);
+    final f = await comprasFirmadas(codigo);
+    if (mounted) {
+      setState(() {
+        _compras = c;
+        _firmadas = f;
+      });
+    }
   }
 
   @override
@@ -481,11 +499,21 @@ class _CompraPendienteCardState extends State<CompraPendienteCard> {
                       if (ok == true) _cargar();
                     },
                   ),
-                OutlinedButton.icon(
-                  icon: const Icon(Icons.picture_as_pdf, size: 16),
-                  label: const Text('Contrato'),
-                  onPressed: () => abrirContratoCompra(context, widget.loan, c),
-                ),
+                if (_firmadas.contains(int.tryParse('${c['id']}') ?? -1))
+                  OutlinedButton.icon(
+                    icon: const Icon(Icons.library_books, size: 16),
+                    label: const Text('Expediente completo'),
+                    onPressed: () => abrirExpedienteCompleto(context, widget.loan.codigo ?? 0),
+                  )
+                else
+                  FilledButton.icon(
+                    icon: const Icon(Icons.draw, size: 16),
+                    label: const Text('Firmar contrato'),
+                    onPressed: () async {
+                      final ok = await abrirContratoCompra(context, widget.loan, c);
+                      if (ok == true) _cargar();
+                    },
+                  ),
               ]),
             ]),
           ),

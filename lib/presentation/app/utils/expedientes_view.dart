@@ -75,6 +75,24 @@ Future<void> _abrirPdf(BuildContext context, Dio dio, String ruta) async {
   }
 }
 
+/// Expediente COMPLETO de un préstamo en un solo PDF: N° 1 (empeño) + contratos de compra y venta firmados (N° 2, 3...).
+Future<void> abrirExpedienteCompleto(BuildContext context, int prestamoCodigo) async {
+  final dio = _crearDio();
+  try {
+    final r = await dio.get<dynamic>('/expediente-modulo/completo/$prestamoCodigo');
+    final b = _cuerpo(r);
+    final ruta = b is Map ? b['pdf']?.toString() : null;
+    if (ruta == null || ruta.isEmpty) throw 'No se pudo armar el expediente completo';
+    if (!context.mounted) return;
+    await _abrirPdf(context, dio, ruta);
+  } catch (e) {
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(_mensajeError(e))));
+  }
+}
+
 class _VisorPdf extends StatelessWidget {
   const _VisorPdf({Key? key, required this.bytes}) : super(key: key);
 
@@ -422,6 +440,8 @@ class _ExpedienteHistorialPageState extends State<ExpedienteHistorialPage> {
         return Icons.verified;
       case 'COMPROBANTE':
         return Icons.attach_file;
+      case 'CONTRATO_COMPRA':
+        return Icons.shopping_cart_checkout;
       default:
         return Icons.note_add;
     }
@@ -539,6 +559,11 @@ class _ExpedienteHistorialPageState extends State<ExpedienteHistorialPage> {
                                       icon: const Icon(Icons.picture_as_pdf),
                                       label: const Text('Ver PDF actual'),
                                     ),
+                                  OutlinedButton.icon(
+                                    onPressed: () => abrirExpedienteCompleto(context, widget.prestamoCodigo),
+                                    icon: const Icon(Icons.library_books),
+                                    label: const Text('Expediente completo (todo en 1 PDF)'),
+                                  ),
                                   OutlinedButton.icon(
                                     onPressed: () async {
                                       await Navigator.push(

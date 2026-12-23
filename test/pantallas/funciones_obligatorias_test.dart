@@ -235,4 +235,14 @@ void main() {
     expect(leer('lib/presentation/features/home/features/loans/widgets/show_info_client_loans.dart').contains('CompraPendienteCard('), isTrue);
     expect(leer('lib/presentation/app/utils/contrato_compra_clausulas.dart').contains('SALDO de S/.'), isTrue);
   });
+
+  test('Compra por aumento: el contrato sale solo para firmar (firma + huella) y se anexa al expediente', () {
+    final c = leer('lib/presentation/app/utils/compra_por_aumento.dart');
+    expect(c.contains('await abrirContratoCompra(rootCtx'), isTrue);
+    final f = leer('lib/presentation/app/utils/compra_firma_page.dart');
+    expect(f.contains("'tipo': 'COMPRA'"), isTrue);
+    expect(f.contains('capturarHuellaDigital'), isTrue);
+    expect(f.contains('obtenerFirmaEmpresa'), isTrue);
+    expect(leer('lib/presentation/app/utils/expedientes_view.dart').contains('abrirExpedienteCompleto'), isTrue);
+  });
 }
