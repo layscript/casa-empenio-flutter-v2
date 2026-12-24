@@ -1,4 +1,5 @@
 import 'package:casa_empenio_pe/presentation/app/utils/escaner_bien.dart';
+import 'package:casa_empenio_pe/presentation/app/utils/donde_esta.dart';
 import 'package:casa_empenio_pe/domain/domain.dart';
 import 'package:casa_empenio_pe/presentation/app/assets/assets.dart';
 import 'package:casa_empenio_pe/presentation/app/config/config.dart';
@@ -456,6 +457,8 @@ class _LoansLoadedViewState extends State<LoansLoadedView> {
                       ],
                     ),
                   ),
+                  if (loans.isEmpty && !_isLoading && typeSearch == false && (searchCriterio ?? '').trim().isNotEmpty)
+                    DondeEstaCard(criterio: searchCriterio!.trim()),
                   if (loans.isNotEmpty)
                     Padding(
                       padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),

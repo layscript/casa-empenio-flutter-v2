@@ -253,4 +253,9 @@ void main() {
     expect(c.contains("'motivoDescuento'"), isTrue);
     expect(c.contains("'deudaCompensada'"), isTrue);
   });
+
+  test('Lista de préstamos: si la búsqueda no encuentra, dice dónde está (todas las sucursales, anulados, almacén)', () {
+    expect(leer('lib/presentation/features/home/features/loans/views/loans_loaded_view.dart').contains('DondeEstaCard'), isTrue);
+    expect(leer('lib/presentation/app/utils/donde_esta.dart').contains('/prestamos/prestamos/buscar-en-todo'), isTrue);
+  });
 }
