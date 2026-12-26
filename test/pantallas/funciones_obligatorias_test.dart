@@ -265,4 +265,10 @@ void main() {
     expect(s.contains('Vender y emitir proforma'), isTrue);
     expect(s.contains('Solo ver cotización (no vende)'), isTrue);
   });
+
+  test('La proforma de venta se anexa al expediente del préstamo', () {
+    final s = leer('lib/presentation/features/home/features/loans/widgets/vender_bien_page.dart');
+    expect(s.contains("'tipo': 'PROFORMA'"), isTrue);
+    expect(s.contains('guardarContratoVenta'), isTrue);
+  });
 }

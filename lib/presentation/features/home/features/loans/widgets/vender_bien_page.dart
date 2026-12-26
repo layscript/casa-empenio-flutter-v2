@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'package:casa_empenio_pe/presentation/app/utils/selector_fecha_emision.dart';
 import 'package:casa_empenio_pe/domain/domain.dart';
 import 'package:casa_empenio_pe/presentation/app/config/config.dart';
@@ -529,11 +530,30 @@ class _VenderBienPageState extends State<VenderBienPage> {
     });
     // La venta ya quedó registrada: se muestra la proforma como comprobante.
     if (_doc == _Doc.proforma) {
+      // Se guarda en el historial y se anexa al expediente del préstamo (a quién se vendió, precio y el PDF).
+      final bytes = await crearProformaPdf(datos, vendida: true);
+      final fallo = await repo.guardarContratoVenta({
+        'tipo': 'PROFORMA',
+        'ventaId': ventaId,
+        'prestamoCodigo': widget.prestamo.codigo,
+        'compradorNombre': _nombre.text.trim(),
+        'compradorDni': _dni.text.trim(),
+        'precio': precio,
+        'pdfBase64': base64Encode(bytes),
+        'usuarioId': auth.user?.id ?? 1,
+      });
+      if (!mounted) return;
+      if (fallo != null) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          backgroundColor: Colors.orange,
+          content: Text('Venta registrada, pero la proforma no se anexó al expediente: $fallo'),
+        ));
+      }
       await abrirVistaPdf(
         context,
-        titulo: 'Proforma',
+        titulo: 'Proforma (venta registrada)',
         archivo: 'Proforma_${_nombre.text.trim().replaceAll(' ', '_')}.pdf',
-        build: () => crearProformaPdf(datos),
+        build: () async => bytes,
       );
       if (!mounted) return;
     }
@@ -665,7 +685,7 @@ class _VenderBienPageState extends State<VenderBienPage> {
         Text(
           switch (_doc) {
             _Doc.contrato => 'Contrato digital: el comprador firma y pone su huella, la empresa firma, y el contrato queda guardado en el expediente del préstamo. La venta se registra al concretar.',
-            _Doc.proforma => 'Registra la venta con precio y DNI del comprador, entra a caja y liquida el préstamo. Se entrega la proforma como comprobante (sin boleta electrónica).',
+            _Doc.proforma => 'Registra la venta con precio y DNI del comprador, entra a caja, liquida el préstamo y guarda la proforma en el expediente de este código (sin boleta electrónica).',
             _Doc.boleta => 'Registra la venta y emite la boleta electrónica.',
           },
           style: const TextStyle(fontSize: 12, color: Colors.black54),

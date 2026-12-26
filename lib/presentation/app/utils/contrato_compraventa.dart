@@ -708,7 +708,7 @@ Future<void> abrirVistaPdf(
 
 // ---------------------------------------------------------------- PROFORMA
 // Cotización de venta (no es comprobante de pago). Sin IGV: es un precio final.
-Future<Uint8List> crearProformaPdf(DatosContrato d) async {
+Future<Uint8List> crearProformaPdf(DatosContrato d, {bool vendida = false}) async {
   final pdf = w.Document();
   String v(String s) => s.trim().isEmpty ? '-' : s.trim().toUpperCase();
   final precio = NumberFormat('#,##0.00', 'en_US').format(d.precio);
@@ -767,8 +767,11 @@ Future<Uint8List> crearProformaPdf(DatosContrato d) async {
           ),
           w.SizedBox(height: 22),
           w.Text(
-            'Este documento es una cotización y no constituye comprobante de pago. '
-            'Precio sujeto a disponibilidad del bien. Validez: 3 días.',
+            vendida
+                ? 'VENTA REGISTRADA. Documento interno de la empresa que acredita la venta del bien descrito al comprador indicado; '
+                    'no es boleta ni factura electrónica. Queda guardado en el expediente del bien.'
+                : 'Este documento es una cotización y no constituye comprobante de pago. '
+                    'Precio sujeto a disponibilidad del bien. Validez: 3 días.',
             style: const w.TextStyle(fontSize: 9),
           ),
         ],
