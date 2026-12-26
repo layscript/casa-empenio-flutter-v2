@@ -681,13 +681,13 @@ Future<void> imprimirPdf(Uint8List bytes, String nombre) async {
 }
 
 /// Abre una vista previa de PDF (imprimir / compartir).
-void abrirVistaPdf(
+Future<void> abrirVistaPdf(
   BuildContext context, {
   required String titulo,
   required String archivo,
   required Future<Uint8List> Function() build,
 }) {
-  Navigator.push(
+  return Navigator.push(
     context,
     MaterialPageRoute<void>(
       builder: (_) => Scaffold(

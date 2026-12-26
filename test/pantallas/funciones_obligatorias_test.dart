@@ -258,4 +258,11 @@ void main() {
     expect(leer('lib/presentation/features/home/features/loans/views/loans_loaded_view.dart').contains('DondeEstaCard'), isTrue);
     expect(leer('lib/presentation/app/utils/donde_esta.dart').contains('/prestamos/prestamos/buscar-en-todo'), isTrue);
   });
+
+  test('Proforma de un bien con código registra la venta (documento PROFORMA), liquida el préstamo y deja la cotización aparte', () {
+    final s = leer('lib/presentation/features/home/features/loans/widgets/vender_bien_page.dart');
+    expect(s.contains("'PROFORMA'"), isTrue);
+    expect(s.contains('Vender y emitir proforma'), isTrue);
+    expect(s.contains('Solo ver cotización (no vende)'), isTrue);
+  });
 }

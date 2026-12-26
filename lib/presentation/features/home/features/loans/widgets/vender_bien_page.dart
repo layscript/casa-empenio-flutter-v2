@@ -405,11 +405,27 @@ class _VenderBienPageState extends State<VenderBienPage> {
     }
     final datos = _datos(precio);
 
-    // La proforma es solo una cotización: no cierra la venta ni mueve caja.
-    if (_doc == _Doc.proforma) {
+    // La proforma de un bien con código SÍ vende: registra la venta, mueve la caja y liquida el préstamo (como la boleta).
+    // Solo se ve la cotización sin vender con el botón «Solo ver cotización».
+    if (_doc == _Doc.proforma && !_soloCotizar) {
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (c) => AlertDialog(
+          title: const Text('Vender con proforma'),
+          content: Text('Se registrará la venta de S/ ${precio.toStringAsFixed(2)} a ${_nombre.text.trim()} (DNI ${_dni.text.trim()}), entrará a caja y el préstamo quedará liquidado.\n\n¿Continuar?'),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancelar')),
+            ElevatedButton(onPressed: () => Navigator.pop(c, true), child: const Text('Sí, vender')),
+          ],
+        ),
+      );
+      if (ok != true) return;
+    }
+    if (_doc == _Doc.proforma && _soloCotizar) {
+      _soloCotizar = false;
       abrirVistaPdf(
         context,
-        titulo: 'Proforma',
+        titulo: 'Proforma (cotización)',
         archivo: 'Proforma_${_nombre.text.trim().replaceAll(' ', '_')}.pdf',
         build: () => crearProformaPdf(datos),
       );
@@ -462,7 +478,7 @@ class _VenderBienPageState extends State<VenderBienPage> {
       if (_celular.text.trim().isNotEmpty) 'celular': _celular.text.trim(),
       'usuarioId': auth.user?.id ?? 1,
       'sucursalId': prefs.token?.sucursal?.id ?? 1,
-      'documento': _doc == _Doc.contrato ? 'CONTRATO_PRIVADO' : 'BOLETA',
+      'documento': _doc == _Doc.contrato ? 'CONTRATO_PRIVADO' : _doc == _Doc.proforma ? 'PROFORMA' : 'BOLETA',
       'prestamoCodigo': widget.prestamo.codigo,
       if (datos.parcial) 'adelanto': datos.adelanto,
       if (datos.parcial) 'fechaLimite': DateFormat('yyyy-MM-dd').format(_fechaLimite),
@@ -511,10 +527,21 @@ class _VenderBienPageState extends State<VenderBienPage> {
       _guardando = false;
       _vendido = true;
     });
+    // La venta ya quedó registrada: se muestra la proforma como comprobante.
+    if (_doc == _Doc.proforma) {
+      await abrirVistaPdf(
+        context,
+        titulo: 'Proforma',
+        archivo: 'Proforma_${_nombre.text.trim().replaceAll(' ', '_')}.pdf',
+        build: () => crearProformaPdf(datos),
+      );
+      if (!mounted) return;
+    }
     Navigator.pop(context, 'VENDIDO');
   }
 
   bool _vendido = false;
+  bool _soloCotizar = false;
 
   Widget _resumen() {
     final p = widget.prestamo;
@@ -615,7 +642,7 @@ class _VenderBienPageState extends State<VenderBienPage> {
       _Doc.proforma: ('Proforma', Icons.request_quote),
       _Doc.boleta: ('Boleta', Icons.receipt_long),
     };
-    final guardaVenta = _doc != _Doc.proforma;
+    const guardaVenta = true;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -638,7 +665,7 @@ class _VenderBienPageState extends State<VenderBienPage> {
         Text(
           switch (_doc) {
             _Doc.contrato => 'Contrato digital: el comprador firma y pone su huella, la empresa firma, y el contrato queda guardado en el expediente del préstamo. La venta se registra al concretar.',
-            _Doc.proforma => 'Solo una cotización para el cliente. No registra la venta ni mueve la caja.',
+            _Doc.proforma => 'Registra la venta con precio y DNI del comprador, entra a caja y liquida el préstamo. Se entrega la proforma como comprobante (sin boleta electrónica).',
             _Doc.boleta => 'Registra la venta y emite la boleta electrónica.',
           },
           style: const TextStyle(fontSize: 12, color: Colors.black54),
@@ -846,8 +873,14 @@ class _VenderBienPageState extends State<VenderBienPage> {
           icon: Icon(guardaVenta ? Icons.check_circle : Icons.picture_as_pdf),
           label: Text(guardaVenta
               ? (_doc == _Doc.contrato ? (_parcial ? 'Continuar a firmar (con adelanto)' : 'Continuar a firmar el contrato') : 'Vender y emitir boleta')
-              : 'Ver proforma'),
+              : 'Vender y emitir proforma'),
         ),
+        if (_doc == _Doc.proforma)
+          TextButton.icon(
+            onPressed: _guardando ? null : () { _soloCotizar = true; _vender(); },
+            icon: const Icon(Icons.picture_as_pdf),
+            label: const Text('Solo ver cotización (no vende)'),
+          ),
         TextButton(
           onPressed: _guardando
               ? null
