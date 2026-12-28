@@ -3885,9 +3885,40 @@ class _BeneficiosPageState extends State<_BeneficiosPage> {
     if (mounted) setState(() => _cargando = false);
   }
 
-  Future<void> _generar(Map<String, dynamic> it) async {
+  /// Permite reconocer 0 a 6 meses a mano (ej.: ya trabajaba antes de entrar a planilla) y genera la boleta con ese ajuste.
+  Future<void> _ajustarMeses(Map<String, dynamic> it) async {
+    var meses = (it['meses'] as num?)?.toInt() ?? 0;
+    final motivo = TextEditingController(text: 'Trabajaba antes de ser puesta en planilla');
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setD) => AlertDialog(
+          title: Text('Meses a pagar · ${it['trabajador']}'),
+          content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('El sistema cuenta ${(it['meses'] as num?)?.toInt() ?? 0} de 6 meses desde su fecha de ingreso. Si ya trabajaba antes, elige cuántos meses se le reconocen.', style: const TextStyle(fontSize: 12)),
+            const SizedBox(height: 10),
+            Wrap(spacing: 6, children: [
+              for (var m = 1; m <= 6; m++) ChoiceChip(label: Text('$m'), selected: meses == m, onSelected: (_) => setD(() => meses = m)),
+            ]),
+            const SizedBox(height: 8),
+            TextField(controller: motivo, maxLength: 100, decoration: const InputDecoration(labelText: 'Motivo (queda anotado en la boleta)')),
+          ]),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancelar')),
+            ElevatedButton(onPressed: meses < 1 ? null : () => Navigator.pop(ctx, true), child: Text('Generar con $meses meses')),
+          ],
+        ),
+      ),
+    );
+    final txt = motivo.text.trim();
+    motivo.dispose();
+    if (ok != true) return;
+    await _generar(it, meses: meses, motivo: txt);
+  }
+
+  Future<void> _generar(Map<String, dynamic> it, {int? meses, String? motivo}) async {
     try {
-      final b = _mapa(await widget.api.post('/rrhh/beneficios/generar', {'trabajadorId': it['trabajadorId'], 'tipo': widget.tipo, 'periodo': _periodo, 'usuarioId': widget.api.usuarioId}));
+      final b = _mapa(await widget.api.post('/rrhh/beneficios/generar', {'trabajadorId': it['trabajadorId'], 'tipo': widget.tipo, 'periodo': _periodo, 'usuarioId': widget.api.usuarioId, if (meses != null) 'meses': meses, if (motivo != null) 'motivo': motivo}));
       if (!mounted) return;
       await Navigator.of(context).push(MaterialPageRoute(builder: (_) => _BoletaPage(api: widget.api, id: b['id'] as int)));
       _cargar();
@@ -3943,6 +3974,7 @@ class _BeneficiosPageState extends State<_BeneficiosPage> {
                         : Column(mainAxisAlignment: MainAxisAlignment.center, children: [
                             Text(_money(it['neto'] as num?), style: const TextStyle(fontWeight: FontWeight.bold)),
                             InkWell(onTap: () => _generar(it), child: const Text('Generar', style: TextStyle(color: Colors.blue, fontWeight: FontWeight.bold))),
+                            InkWell(onTap: () => _ajustarMeses(it), child: const Text('Cambiar meses', style: TextStyle(color: Colors.deepOrange, fontSize: 12))),
                           ]),
               ),
             ),

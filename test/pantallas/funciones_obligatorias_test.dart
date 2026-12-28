@@ -271,4 +271,10 @@ void main() {
     expect(s.contains("'tipo': 'PROFORMA'"), isTrue);
     expect(s.contains('guardarContratoVenta'), isTrue);
   });
+
+  test('Gratificación/CTS: se pueden cambiar los meses a pagar a mano, con motivo', () {
+    final s = leer('lib/presentation/app/utils/rrhh_view.dart');
+    expect(s.contains('Cambiar meses'), isTrue);
+    expect(s.contains("'meses': meses"), isTrue);
+  });
 }
