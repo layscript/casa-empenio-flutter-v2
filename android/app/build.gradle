@@ -46,6 +46,7 @@ android {
     }
 
     defaultConfig {
+        ndk { abiFilters 'arm64-v8a', 'armeabi-v7a' }
         // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
         applicationId "com.example.casa_empenio_pe"
         // App de PRUEBA (se instala aparte de la real y no la reemplaza): se activa con la variable APP_PRUEBA=true al compilar
@@ -67,11 +68,22 @@ android {
         // El SDK BioMini y otras librerías traen la misma librería nativa
         pickFirst '**/libc++_shared.so'
     }
+    // Firma PERMANENTE: si la compilación automática trae la llave (secretos de GitHub), todas las actualizaciones se firman igual
+    // y Android las instala encima de la anterior. Sin llave se usa la de depuración (pruebas locales).
+    // IMPORTANTE: la llave NO va en el repositorio (es público); vive solo en los secretos de GitHub.
+    signingConfigs {
+        release {
+            if (System.getenv('KS_FILE')) {
+                storeFile file(System.getenv('KS_FILE'))
+                storePassword System.getenv('KS_PASS')
+                keyAlias 'casaempenio'
+                keyPassword System.getenv('KS_PASS')
+            }
+        }
+    }
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig signingConfigs.debug
+            signingConfig System.getenv('KS_FILE') ? signingConfigs.release : signingConfigs.debug
             // Reglas para que el compilador no cambie los nombres del SDK del lector de huellas
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }

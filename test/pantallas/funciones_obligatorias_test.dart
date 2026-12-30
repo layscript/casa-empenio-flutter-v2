@@ -277,4 +277,11 @@ void main() {
     expect(s.contains('Cambiar meses'), isTrue);
     expect(s.contains("'meses': meses"), isTrue);
   });
+
+  test('La firma permanente sale de los secretos de GitHub (nunca de un archivo del repositorio público)', () {
+    final g = leer('android/app/build.gradle');
+    expect(g.contains("System.getenv('KS_FILE')"), isTrue);
+    expect(g.contains('storePassword \''), isFalse);
+    expect(leer('.github/workflows/build-apk.yml').contains('ANDROID_KEYSTORE_BASE64'), isTrue);
+  });
 }

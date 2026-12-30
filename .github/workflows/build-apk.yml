@@ -24,6 +24,19 @@ jobs:
           channel: stable
           cache: true
       - run: flutter pub get
+      - name: Preparar llave de firma permanente (si está configurada)
+        env:
+          KS_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KS_PASS_SECRET: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -n "$KS_B64" ] && [ -n "$KS_PASS_SECRET" ]; then
+            echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
+            echo "KS_FILE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+            echo "KS_PASS=$KS_PASS_SECRET" >> "$GITHUB_ENV"
+            echo "Firma permanente activada"
+          else
+            echo "AVISO: sin llave permanente; el APK se firma con llave de depuración (no se podrá actualizar encima)"
+          fi
       - run: flutter build apk --release --build-number=${{ github.run_number }} --dart-define=BUILD_NUMBER=${{ github.run_number }}
       - uses: actions/upload-artifact@v4
         with:
