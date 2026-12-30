@@ -284,4 +284,12 @@ void main() {
     expect(g.contains('storePassword \''), isFalse);
     expect(leer('.github/workflows/build-apk.yml').contains('ANDROID_KEYSTORE_BASE64'), isTrue);
   });
+
+  test('Liquidar: nunca se marca LIQUIDADO si el cobro falló', () {
+    final bloc = leer('lib/presentation/features/home/features/loans/blocs/loans_bloc/loans_bloc.dart');
+    final i = bloc.indexOf('isLiquidacion: true');
+    final j = bloc.indexOf('payOffLoan', i);
+    final entre = bloc.substring(i, j);
+    expect(entre.contains('if (!resultPayment)'), isTrue);
+  });
 }

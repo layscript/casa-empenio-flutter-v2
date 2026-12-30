@@ -291,6 +291,11 @@ class LoansBloc extends Bloc<LoansEvent, LoansState> {
         isLiquidacion: true,
       );
 
+      // Si el cobro falló NUNCA se liquida el préstamo (si no, queda LIQUIDADO sin pagos y sin dinero en caja)
+      if (!resultPayment) {
+        emit(state.copyWith(loansStatus: LoansStatus.settlementError));
+        return;
+      }
       final resultLoand = await _loansRepository.payOffLoan(
         id: event.codigo,
         idPrestamo: event.idPrestamo,
