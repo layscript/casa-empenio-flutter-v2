@@ -292,4 +292,17 @@ void main() {
     final entre = bloc.substring(i, j);
     expect(entre.contains('if (!resultPayment)'), isTrue);
   });
+
+  test('Inventario de fin de año: mes, categoría, estados, nota obligatoria y revisión del dinero', () {
+    final v = leer('lib/presentation/app/utils/inventario_view.dart');
+    expect(v.contains('/operacion/inventario/resumen'), isTrue);
+    expect(v.contains('/operacion/inventario/lista'), isTrue);
+    expect(v.contains('/operacion/inventario/marcar'), isTrue);
+    expect(v.contains('/operacion/inventario/dinero'), isTrue);
+    for (final e in ['FALLA', 'SIN_VALOR', 'SALIO', 'NO_ESTA']) {
+      expect(v.contains("'$e'"), isTrue);
+    }
+    expect(v.contains('obligatorio'), isTrue);
+    expect(leer('lib/presentation/features/home/widgets/app_drawer.dart').contains('InventarioPage()'), isTrue);
+  });
 }

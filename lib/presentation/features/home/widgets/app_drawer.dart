@@ -1,6 +1,7 @@
 import 'package:casa_empenio_pe/domain/domain.dart';
 import 'package:casa_empenio_pe/presentation/app/assets/assets.dart';
 import 'package:casa_empenio_pe/presentation/app/utils/actualizaciones.dart';
+import 'package:casa_empenio_pe/presentation/app/utils/inventario_view.dart';
 import 'package:casa_empenio_pe/presentation/app/utils/utils.dart';
 import 'package:casa_empenio_pe/presentation/app/widgets/widgets.dart';
 import 'package:casa_empenio_pe/presentation/features/features.dart';
@@ -184,6 +185,15 @@ class _AppDrawerState extends State<AppDrawer> {
                   Navigator.push(context, MaterialPageRoute(builder: (_) => const OperacionAdminPage()));
                 },
               ),
+            ListTile(
+              leading: const Icon(Icons.inventory_2_outlined, color: Colors.green),
+              title: const Text('Inventario de fin de año', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
+              subtitle: const Text('Por mes y categoría: está, falla, botado, perdido', style: TextStyle(fontSize: 11)),
+              onTap: () {
+                Navigator.pop(context);
+                Navigator.push(context, MaterialPageRoute(builder: (_) => const InventarioPage()));
+              },
+            ),
             if (auth?.isAdmin == true)
               ListTile(
                 leading: const Icon(Icons.health_and_safety_outlined, color: Colors.indigo),
