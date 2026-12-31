@@ -313,4 +313,12 @@ void main() {
     final f = leer('lib/presentation/features/home/features/loans/widgets/contrato_venta_firma_page.dart');
     expect(f.contains('el borrador NO es el contrato'), isTrue);
   });
+
+  test('Venta con contrato firmado en papel: registra la venta y anexa las fotos al expediente', () {
+    final v = leer('lib/presentation/features/home/features/loans/widgets/vender_bien_page.dart');
+    expect(v.contains('Ya firmó en papel'), isTrue);
+    expect(v.contains("'tipo': 'VENTA_PAPEL'"), isTrue);
+    expect(v.contains('_pedirFotosPapel'), isTrue);
+    expect(leer('lib/presentation/app/utils/contrato_compraventa.dart').contains('crearPdfDeFotos'), isTrue);
+  });
 }

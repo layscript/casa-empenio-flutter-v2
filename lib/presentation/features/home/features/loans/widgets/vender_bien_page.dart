@@ -1,8 +1,11 @@
 import 'dart:convert';
+import 'dart:typed_data';
 import 'package:casa_empenio_pe/presentation/app/utils/selector_fecha_emision.dart';
 import 'package:casa_empenio_pe/domain/domain.dart';
 import 'package:casa_empenio_pe/presentation/app/config/config.dart';
 import 'package:casa_empenio_pe/presentation/app/utils/contrato_compraventa.dart';
+import 'package:casa_empenio_pe/presentation/app/utils/custom_image_picker.dart';
+import 'package:image_picker/image_picker.dart' show XFile;
 import 'package:casa_empenio_pe/presentation/features/auth/auth.dart';
 import 'package:casa_empenio_pe/presentation/features/home/features/loans/blocs/loans_bloc/loans_bloc.dart';
 import 'package:casa_empenio_pe/presentation/features/home/features/loans/widgets/contrato_venta_firma_page.dart';
@@ -372,6 +375,8 @@ class _VenderBienPageState extends State<VenderBienPage> {
   }
 
   Future<void> _vender() async {
+    final papel = _papel && _doc == _Doc.contrato && !_parcial;
+    _papel = false;
     final precio = double.tryParse(_precio.text.replaceAll(',', '.'));
     if (_dni.text.trim().isEmpty) {
       setState(() => _error = 'Falta el DNI o RUC de quien compra');
@@ -438,6 +443,13 @@ class _VenderBienPageState extends State<VenderBienPage> {
       return;
     }
 
+    var fotosPapel = <XFile>[];
+    if (papel) {
+      final f = await _pedirFotosPapel(precio);
+      if (f == null || !mounted) return;
+      fotosPapel = f;
+    }
+
     final auth = context.read<AuthBloc>().state as Authenticated;
     final prefs = context.read<Preferences>();
     final repo = context.read<SalesRepository>();
@@ -487,7 +499,7 @@ class _VenderBienPageState extends State<VenderBienPage> {
     };
 
     // Contrato privado: la venta se concreta con firma + huella del comprador.
-    if (_doc == _Doc.contrato) {
+    if (_doc == _Doc.contrato && !papel) {
       setState(() => _guardando = false);
       final ok = await Navigator.push<bool>(
         context,
@@ -528,6 +540,30 @@ class _VenderBienPageState extends State<VenderBienPage> {
       _guardando = false;
       _vendido = true;
     });
+    // Contrato firmado en papel: las fotos del contrato se anexan al expediente (la venta ya quedó en caja y el préstamo cerrado).
+    if (papel) {
+      try {
+        final bytes = <Uint8List>[for (final f in fotosPapel) await f.readAsBytes()];
+        final pdfPapel = await crearPdfDeFotos(bytes, titulo: 'Contrato de venta firmado en papel', detalle: 'Venta N° $ventaId · ${_nombre.text.trim()} · DNI ${_dni.text.trim()} · S/ ${precio.toStringAsFixed(2)} · Préstamo ${widget.prestamo.codigo}');
+        final fallo = await repo.guardarContratoVenta({
+          'tipo': 'VENTA_PAPEL',
+          'ventaId': ventaId,
+          'prestamoCodigo': widget.prestamo.codigo,
+          'compradorNombre': _nombre.text.trim(),
+          'compradorDni': _dni.text.trim(),
+          'precio': precio,
+          'pdfBase64': base64Encode(pdfPapel),
+          'usuarioId': auth.user?.id ?? 1,
+        });
+        if (!mounted) return;
+        if (fallo != null) {
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(backgroundColor: Colors.orange, content: Text('Venta registrada, pero las fotos no se anexaron al expediente: $fallo. Adjúntalas después desde el expediente.')));
+        }
+      } catch (e) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(backgroundColor: Colors.orange, content: Text('Venta registrada, pero las fotos no se anexaron al expediente ($e).')));
+      }
+    }
     // La venta ya quedó registrada: se muestra la proforma como comprobante.
     if (_doc == _Doc.proforma) {
       // Se guarda en el historial y se anexa al expediente del préstamo (a quién se vendió, precio y el PDF).
@@ -562,6 +598,37 @@ class _VenderBienPageState extends State<VenderBienPage> {
 
   bool _vendido = false;
   bool _soloCotizar = false;
+  bool _papel = false;
+
+  /// El cliente ya firmó el contrato en papel y se fue: se piden las fotos del contrato firmado (1 a 3).
+  Future<List<XFile>?> _pedirFotosPapel(double precio) async {
+    var fotos = <XFile>[];
+    final ok = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => StatefulBuilder(
+        builder: (c, set) => AlertDialog(
+          title: const Text('Contrato firmado en papel'),
+          content: SingleChildScrollView(
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(
+                'Se registrará la venta de S/ ${precio.toStringAsFixed(2)} a ${_nombre.text.trim()} (DNI ${_dni.text.trim()}): entrará a caja, el préstamo quedará cerrado y las fotos del contrato firmado se guardarán en el expediente.\n\nToma foto del contrato con la firma y la huella (mínimo 1, máximo 3).',
+                style: const TextStyle(fontSize: 13),
+              ),
+              const SizedBox(height: 10),
+              CustomImagePicker(onImagesSelected: (x) => set(() => fotos = x ?? []), initialSelectedPhotos: fotos, limit: 3),
+              if (fotos.isEmpty) const Padding(padding: EdgeInsets.only(top: 6), child: Text('Sin foto no se puede registrar.', style: TextStyle(fontSize: 12, color: Colors.red))),
+            ]),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancelar')),
+            FilledButton(onPressed: fotos.isEmpty ? null : () => Navigator.pop(c, true), child: const Text('Registrar la venta')),
+          ],
+        ),
+      ),
+    );
+    return ok == true && fotos.isNotEmpty ? fotos : null;
+  }
 
   Widget _resumen() {
     final p = widget.prestamo;
@@ -895,6 +962,12 @@ class _VenderBienPageState extends State<VenderBienPage> {
               ? (_doc == _Doc.contrato ? (_parcial ? 'Continuar a firmar (con adelanto)' : 'Continuar a firmar el contrato') : 'Vender y emitir boleta')
               : 'Vender y emitir proforma'),
         ),
+        if (_doc == _Doc.contrato && !_parcial)
+          OutlinedButton.icon(
+            onPressed: _guardando ? null : () { _papel = true; _vender(); },
+            icon: const Icon(Icons.edit_document),
+            label: const Text('Ya firmó en papel (el cliente ya se fue)'),
+          ),
         if (_doc == _Doc.proforma)
           TextButton.icon(
             onPressed: _guardando ? null : () { _soloCotizar = true; _vender(); },

@@ -725,6 +725,26 @@ Future<void> abrirVistaPdf(
   );
 }
 
+/// Junta las fotos del contrato firmado en papel en un solo PDF (una foto por página) para anexarlo al expediente.
+Future<Uint8List> crearPdfDeFotos(List<Uint8List> fotos, {required String titulo, required String detalle}) async {
+  final pdf = w.Document();
+  for (var i = 0; i < fotos.length; i++) {
+    pdf.addPage(
+      w.Page(
+        pageFormat: p.PdfPageFormat.a4,
+        margin: const w.EdgeInsets.all(24),
+        build: (ctx) => w.Column(crossAxisAlignment: w.CrossAxisAlignment.start, children: [
+          w.Text('$titulo · foto ${i + 1} de ${fotos.length}', style: w.TextStyle(fontWeight: w.FontWeight.bold, fontSize: 11)),
+          w.Text(detalle, style: const w.TextStyle(fontSize: 8)),
+          w.SizedBox(height: 8),
+          w.Expanded(child: w.Center(child: w.Image(w.MemoryImage(fotos[i]), fit: w.BoxFit.contain))),
+        ]),
+      ),
+    );
+  }
+  return pdf.save();
+}
+
 // ---------------------------------------------------------------- PROFORMA
 // Cotización de venta (no es comprobante de pago). Sin IGV: es un precio final.
 Future<Uint8List> crearProformaPdf(DatosContrato d, {bool vendida = false}) async {
