@@ -305,4 +305,12 @@ void main() {
     expect(v.contains('obligatorio'), isTrue);
     expect(leer('lib/presentation/features/home/widgets/app_drawer.dart').contains('InventarioPage()'), isTrue);
   });
+
+  test('Contrato sin sello es BORRADOR con marca de agua y avisa que no registra la venta', () {
+    final c = leer('lib/presentation/app/utils/contrato_compraventa.dart');
+    expect(c.contains('_temaContrato(selloDigital == null'), isTrue);
+    expect(c.contains('BORRADOR · SIN VALOR'), isTrue);
+    final f = leer('lib/presentation/features/home/features/loans/widgets/contrato_venta_firma_page.dart');
+    expect(f.contains('el borrador NO es el contrato'), isTrue);
+  });
 }

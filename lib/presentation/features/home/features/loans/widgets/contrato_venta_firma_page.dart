@@ -107,7 +107,7 @@ class _ContratoVentaFirmaPageState extends State<ContratoVentaFirmaPage> {
   void _verBorrador() {
     abrirVistaPdf(
       context,
-      titulo: 'Contrato (borrador)',
+      titulo: 'Contrato (BORRADOR: la venta aún no está registrada)',
       archivo: 'Contrato_borrador.pdf',
       build: () => crearContratoCompraVentaPdf(
         widget.datos,
@@ -415,8 +415,18 @@ class _ContratoVentaFirmaPageState extends State<ContratoVentaFirmaPage> {
             OutlinedButton.icon(
               onPressed: _trabajando ? null : _verBorrador,
               icon: const Icon(Icons.visibility),
-              label: const Text('Ver el contrato'),
+              label: const Text('Ver el contrato (borrador)'),
             ),
+            if (!_terminado && !widget.cancelacion && !widget.desistimiento)
+              Container(
+                margin: const EdgeInsets.only(top: 8),
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(color: Colors.orange.shade50, borderRadius: BorderRadius.circular(8), border: Border.all(color: Colors.orange)),
+                child: const Text(
+                  'Importante: el borrador NO es el contrato. La venta, el dinero en caja y la liquidación del préstamo solo se registran al tocar "Concretar venta". Si imprime el borrador, no tiene valor.',
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                ),
+              ),
             if (_error != null) ...[
               const SizedBox(height: 10),
               Text(_error!, style: const TextStyle(color: Colors.red)),

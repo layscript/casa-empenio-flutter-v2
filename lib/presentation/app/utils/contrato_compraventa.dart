@@ -174,6 +174,27 @@ String precioEnLetras(double precio) {
 }
 
 // ------------------------------------------------------------------------ PDF
+/// Un contrato SIN sello digital es solo un borrador: lleva una marca de agua grande para que nadie lo imprima
+/// y lo use como contrato real. Solo vale el que se concreta (firma + huella) y queda registrado en caja.
+w.PageTheme _temaContrato(bool borrador, bool compra) => w.PageTheme(
+      pageFormat: p.PdfPageFormat.a4,
+      margin: const w.EdgeInsets.all(40),
+      buildBackground: borrador
+          ? (ctx) => w.FullPage(
+                ignoreMargins: true,
+                child: w.Center(
+                  child: w.Transform.rotate(
+                    angle: 0.75,
+                    child: w.Column(mainAxisSize: w.MainAxisSize.min, children: [
+                      w.Text('BORRADOR · SIN VALOR', style: w.TextStyle(fontSize: 46, fontWeight: w.FontWeight.bold, color: const p.PdfColor(0.85, 0.2, 0.2, 0.28))),
+                      w.Text(compra ? 'LA COMPRA NO ESTÁ REGISTRADA' : 'LA VENTA NO ESTÁ REGISTRADA', style: w.TextStyle(fontSize: 26, fontWeight: w.FontWeight.bold, color: const p.PdfColor(0.85, 0.2, 0.2, 0.28))),
+                    ]),
+                  ),
+                ),
+              )
+          : null,
+    );
+
 Future<Uint8List> crearContratoCompraVentaPdf(
   DatosContrato d, {
   Uint8List? firmaPersona,
@@ -237,8 +258,7 @@ Future<Uint8List> crearContratoCompraVentaPdf(
     w.Widget firmaE0() => firma(_empresa, _lineaEmpresa(d), empresaRol, firmaEmpresa, null);
     pdf.addPage(
       w.MultiPage(
-        pageFormat: p.PdfPageFormat.a4,
-        margin: const w.EdgeInsets.all(40),
+        pageTheme: _temaContrato(selloDigital == null, d.empresaCompra),
         build: (ctx) => [
           w.Center(
             child: w.Text('$titulo\nDE SEGUNDO USO',
@@ -299,8 +319,7 @@ Future<Uint8List> crearContratoCompraVentaPdf(
 
   pdf.addPage(
     w.MultiPage(
-      pageFormat: p.PdfPageFormat.a4,
-      margin: const w.EdgeInsets.all(40),
+      pageTheme: _temaContrato(selloDigital == null, d.empresaCompra),
       build: (ctx) => [
           w.Center(
             child: w.Text(d.parcial ? '$titulo\n(CON ADELANTO Y PAGO PARCIAL)' : titulo,
@@ -906,7 +925,7 @@ class _ContratoCompraVentaPageState extends State<ContratoCompraVentaPage> {
     }
     abrirVistaPdf(
       context,
-      titulo: 'Contrato listo',
+      titulo: 'Contrato (BORRADOR: no registra nada)',
       archivo: 'Contrato_${c('nombre').text.trim().replaceAll(' ', '_')}.pdf',
       build: () => crearContratoCompraVentaPdf(datos),
     );
