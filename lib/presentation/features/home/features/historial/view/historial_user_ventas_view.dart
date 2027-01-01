@@ -152,7 +152,7 @@ class _HistorialUserVentasViewState extends State<HistorialUserVentasView> {
                                           crossAxisAlignment:
                                               CrossAxisAlignment.start,
                                           children: [
-                                            Text('${venta.cod}'),
+                                            Text(venta.cod ?? 'Sin boleta'),
                                             const SizedBox(height: 2),
                                             Text(
                                               '${venta.cliente?.nombres?.toUpperCase()} ${venta.cliente?.apellidos?.toUpperCase()}',

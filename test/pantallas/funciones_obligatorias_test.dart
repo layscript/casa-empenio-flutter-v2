@@ -328,4 +328,11 @@ void main() {
     expect(v.contains("'tipo': 'VENTA_PAPEL'"), isTrue);
     expect(v.contains('registrarVenta'), isFalse);
   });
+
+  test('Reporte de ventas: una venta sin boleta (proforma/contrato) no muestra "null"', () {
+    final a = leer('lib/presentation/features/home/features/sales/views/sales_view.dart');
+    final b = leer('lib/presentation/features/home/features/historial/view/historial_user_ventas_view.dart');
+    expect(a.contains("venta.cod ?? 'Sin boleta'"), isTrue);
+    expect(b.contains("venta.cod ?? 'Sin boleta'"), isTrue);
+  });
 }
