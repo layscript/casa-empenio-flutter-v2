@@ -380,7 +380,7 @@ class _VentasDePrestamoPageState extends State<VentasDePrestamoPage> {
         'compradorDni': '${cli['dni'] ?? ''}',
         'precio': precio,
         'pdfBase64': base64Encode(pdf),
-        'usuarioId': (context.read<AuthBloc>().state as Authenticated).user.id,
+        'usuarioId': (context.read<AuthBloc>().state as Authenticated).user?.id ?? 1,
       });
     } catch (e) {
       fallo = '$e';
