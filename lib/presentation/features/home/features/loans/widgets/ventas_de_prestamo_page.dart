@@ -1,11 +1,15 @@
 import 'package:casa_empenio_pe/presentation/app/utils/monto_utils.dart';
 import 'package:casa_empenio_pe/presentation/app/utils/monto_vista_previa.dart';
 import 'package:casa_empenio_pe/presentation/app/utils/sesion_segura.dart';
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:casa_empenio_pe/domain/domain.dart';
 import 'package:casa_empenio_pe/presentation/app/config/config.dart';
 import 'package:casa_empenio_pe/presentation/app/utils/contrato_compraventa.dart';
+import 'package:casa_empenio_pe/presentation/app/utils/custom_image_picker.dart';
+import 'package:casa_empenio_pe/presentation/features/auth/auth.dart';
+import 'package:image_picker/image_picker.dart' show XFile;
 import 'package:casa_empenio_pe/presentation/app/utils/expediente_page.dart';
 import 'package:casa_empenio_pe/presentation/features/home/features/loans/widgets/contrato_venta_firma_page.dart';
 import 'package:dio/dio.dart';
@@ -333,6 +337,59 @@ class _VentasDePrestamoPageState extends State<VentasDePrestamoPage> {
     if (mounted) setState(() => _abriendo = false);
   }
 
+  /// El cliente YA firmó (en pantalla o en papel) y se fue: se adjuntan las fotos o capturas del contrato firmado
+  /// a la venta que ya existe. No crea otra venta ni otro movimiento de caja.
+  Future<void> _adjuntarContratoFirmado(Map<String, dynamic> venta) async {
+    final id = (venta['id'] as num).toInt();
+    final cli = Map<String, dynamic>.from((venta['cliente'] as Map?) ?? {});
+    final nombre = '${cli['nombres'] ?? ''} ${cli['apellidos'] ?? ''}'.trim();
+    final precio = double.tryParse('${venta['total']}') ?? 0;
+    var fotos = <XFile>[];
+    final ok = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => StatefulBuilder(
+        builder: (c, set) => AlertDialog(
+          title: const Text('Adjuntar contrato ya firmado'),
+          content: SingleChildScrollView(
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('La venta N° $id (S/ ${precio.toStringAsFixed(2)}) ya está registrada en caja. Solo se guardará el contrato firmado en el expediente; no se cobra ni se registra nada más.\n\nSube 1 a 3 fotos o capturas del contrato con la firma y la huella (desde la galería o la cámara).', style: const TextStyle(fontSize: 13)),
+              const SizedBox(height: 10),
+              CustomImagePicker(onImagesSelected: (x) => set(() => fotos = x ?? []), initialSelectedPhotos: fotos, limit: 3),
+              if (fotos.isEmpty) const Padding(padding: EdgeInsets.only(top: 6), child: Text('Sin foto no se puede guardar.', style: TextStyle(fontSize: 12, color: Colors.red))),
+            ]),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancelar')),
+            FilledButton(onPressed: fotos.isEmpty ? null : () => Navigator.pop(c, true), child: const Text('Guardar contrato')),
+          ],
+        ),
+      ),
+    );
+    if (ok != true || fotos.isEmpty || !mounted) return;
+    setState(() => _cargando = true);
+    String? fallo;
+    try {
+      final bytes = <Uint8List>[for (final f in fotos) await f.readAsBytes()];
+      final pdf = await crearPdfDeFotos(bytes, titulo: 'Contrato de venta firmado', detalle: 'Venta N° $id · $nombre · DNI ${cli['dni'] ?? '-'} · S/ ${precio.toStringAsFixed(2)} · Préstamo $_codigo');
+      fallo = await context.read<SalesRepository>().guardarContratoVenta({
+        'tipo': 'VENTA_PAPEL',
+        'ventaId': id,
+        'prestamoCodigo': _codigo,
+        'compradorNombre': nombre,
+        'compradorDni': '${cli['dni'] ?? ''}',
+        'precio': precio,
+        'pdfBase64': base64Encode(pdf),
+        'usuarioId': (context.read<AuthBloc>().state as Authenticated).user.id,
+      });
+    } catch (e) {
+      fallo = '$e';
+    }
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(backgroundColor: fallo == null ? Colors.green : Colors.red, content: Text(fallo == null ? 'Contrato firmado guardado en el expediente' : 'No se guardó: $fallo')));
+    await _cargar();
+  }
+
   /// Venta con contrato privado que quedó sin firma/huella: se completa aquí.
   Future<void> _completarContrato(Map<String, dynamic> venta) async {
     final ok = await Navigator.push<bool>(
@@ -503,6 +560,12 @@ class _VentasDePrestamoPageState extends State<VentasDePrestamoPage> {
                   onPressed: () => _completarContrato(v),
                   icon: const Icon(Icons.draw),
                   label: const Text('Firmar contrato ahora'),
+                ),
+                const SizedBox(height: 6),
+                OutlinedButton.icon(
+                  onPressed: () => _adjuntarContratoFirmado(v),
+                  icon: const Icon(Icons.attach_file),
+                  label: const Text('El cliente ya firmó: adjuntar contrato firmado'),
                 ),
               ],
               if (constancia != null) ...[

@@ -321,4 +321,11 @@ void main() {
     expect(v.contains('_pedirFotosPapel'), isTrue);
     expect(leer('lib/presentation/app/utils/contrato_compraventa.dart').contains('crearPdfDeFotos'), isTrue);
   });
+
+  test('Venta ya registrada sin contrato: se puede adjuntar el contrato firmado sin crear otra venta', () {
+    final v = leer('lib/presentation/features/home/features/loans/widgets/ventas_de_prestamo_page.dart');
+    expect(v.contains('_adjuntarContratoFirmado'), isTrue);
+    expect(v.contains("'tipo': 'VENTA_PAPEL'"), isTrue);
+    expect(v.contains('registrarVenta'), isFalse);
+  });
 }
