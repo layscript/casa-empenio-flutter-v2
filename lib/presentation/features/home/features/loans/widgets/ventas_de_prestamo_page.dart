@@ -337,6 +337,56 @@ class _VentasDePrestamoPageState extends State<VentasDePrestamoPage> {
     if (mounted) setState(() => _abriendo = false);
   }
 
+  /// Botones de documentos para una venta hecha con proforma/boleta: ver o emitir la proforma y hacer el contrato privado.
+  List<Widget> _documentosDeVenta(Map<String, dynamic> v, int id, Map<String, dynamic>? contrato) {
+    final proforma = _contratoDe(id, 'PROFORMA');
+    return [
+      if (proforma != null) ...[
+        Row(children: const [Icon(Icons.verified, color: Colors.green, size: 18), SizedBox(width: 6), Expanded(child: Text('Proforma emitida', style: TextStyle(color: Colors.green, fontWeight: FontWeight.w600)))]),
+        const SizedBox(height: 4),
+        _docBotones(proforma, 'Proforma', 'Proforma_venta_$id'),
+      ] else
+        OutlinedButton.icon(onPressed: () => _emitirProformaDeVenta(v), icon: const Icon(Icons.picture_as_pdf), label: const Text('Emitir proforma de esta venta')),
+      const SizedBox(height: 8),
+      if (contrato != null) ...[
+        Row(children: const [Icon(Icons.verified, color: Colors.green, size: 18), SizedBox(width: 6), Expanded(child: Text('Contrato privado hecho', style: TextStyle(color: Colors.green, fontWeight: FontWeight.w600)))]),
+        const SizedBox(height: 4),
+        _docBotones(contrato, 'Contrato privado', 'Contrato_venta_$id'),
+      ] else ...[
+        ElevatedButton.icon(onPressed: () => _completarContrato(v), icon: const Icon(Icons.draw), label: const Text('Hacer contrato privado (el cliente firma)')),
+        const SizedBox(height: 6),
+        OutlinedButton.icon(onPressed: () => _adjuntarContratoFirmado(v), icon: const Icon(Icons.attach_file), label: const Text('El cliente ya firmó: adjuntar contrato firmado')),
+      ],
+    ];
+  }
+
+  /// Emite (y guarda en el expediente) la proforma de una venta que ya existe. No cobra ni mueve la caja.
+  Future<void> _emitirProformaDeVenta(Map<String, dynamic> venta) async {
+    final id = (venta['id'] as num).toInt();
+    final cli = Map<String, dynamic>.from((venta['cliente'] as Map?) ?? {});
+    setState(() => _cargando = true);
+    String? fallo;
+    try {
+      final datos = _datosDe(venta);
+      final bytes = await crearProformaPdf(datos, vendida: true);
+      fallo = await context.read<SalesRepository>().guardarContratoVenta({
+        'tipo': 'PROFORMA',
+        'ventaId': id,
+        'prestamoCodigo': _codigo,
+        'compradorNombre': '${cli['nombres'] ?? ''} ${cli['apellidos'] ?? ''}'.trim(),
+        'compradorDni': '${cli['dni'] ?? ''}',
+        'precio': double.tryParse('${venta['total']}') ?? 0,
+        'pdfBase64': base64Encode(bytes),
+        'usuarioId': (context.read<AuthBloc>().state as Authenticated).user?.id ?? 1,
+      });
+    } catch (e) {
+      fallo = '$e';
+    }
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(backgroundColor: fallo == null ? Colors.green : Colors.red, content: Text(fallo == null ? 'Proforma guardada en el expediente' : 'No se guardó la proforma: $fallo')));
+    await _cargar();
+  }
+
   /// El cliente YA firmó (en pantalla o en papel) y se fue: se adjuntan las fotos o capturas del contrato firmado
   /// a la venta que ya existe. No crea otra venta ni otro movimiento de caja.
   Future<void> _adjuntarContratoFirmado(Map<String, dynamic> venta) async {
@@ -428,7 +478,7 @@ class _VentasDePrestamoPageState extends State<VentasDePrestamoPage> {
     final fecha = DateTime.tryParse('${v['fecha']}')?.toLocal();
     final total = double.tryParse('${v['total']}') ?? 0;
     final id = (v['id'] as num?)?.toInt() ?? 0;
-    final contrato = _contratoDe(id);
+    final contrato = _contratoDe(id) ?? _contratoDe(id, 'VENTA_PAPEL');
     final constancia = _contratoDe(id, 'CANCELACION');
     final esContrato = v['documento'] == 'CONTRATO_PRIVADO';
     final estadoPago = '${v['estadoPago'] ?? 'TOTAL'}';
@@ -531,6 +581,22 @@ class _VentasDePrestamoPageState extends State<VentasDePrestamoPage> {
                     color: cancelado ? Colors.green[800] : (vencidoLimite ? Colors.red[800] : Colors.orange[900]),
                   ),
                 ),
+              ),
+            ],
+            if (!desistido && !esContrato) ...[
+              const SizedBox(height: 8),
+              const Divider(),
+              const Text('Documentos de esta venta', style: TextStyle(fontWeight: FontWeight.w800)),
+              const Text('Es una sola venta: estos documentos no cobran ni mueven la caja.', style: TextStyle(fontSize: 11, color: Colors.black54)),
+              const SizedBox(height: 6),
+              ..._documentosDeVenta(v, id, contrato),
+            ],
+            if (esContrato && _contratoDe(id, 'PROFORMA') == null && !desistido) ...[
+              const SizedBox(height: 6),
+              OutlinedButton.icon(
+                onPressed: () => _emitirProformaDeVenta(v),
+                icon: const Icon(Icons.picture_as_pdf),
+                label: const Text('Emitir también la proforma de esta venta'),
               ),
             ],
             if (esContrato) ...[

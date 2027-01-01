@@ -335,4 +335,12 @@ void main() {
     expect(a.contains("venta.cod ?? 'Sin boleta'"), isTrue);
     expect(b.contains("venta.cod ?? 'Sin boleta'"), isTrue);
   });
+
+  test('Una venta, varios documentos: proforma y/o contrato privado sobre la misma venta, sin nueva venta', () {
+    final v = leer('lib/presentation/features/home/features/loans/widgets/ventas_de_prestamo_page.dart');
+    expect(v.contains('_documentosDeVenta'), isTrue);
+    expect(v.contains('_emitirProformaDeVenta'), isTrue);
+    expect(v.contains('Hacer contrato privado'), isTrue);
+    expect(v.contains('registrarVenta'), isFalse);
+  });
 }
